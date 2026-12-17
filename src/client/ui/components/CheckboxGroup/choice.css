@@ -1,0 +1,57 @@
+.ui-group {
+  margin: 0 0 var(--space-5);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  max-width: 40rem;
+}
+
+.ui-group__legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.ui-group .ui-field__hint,
+.ui-group .ui-field__error {
+  margin-bottom: var(--space-2);
+}
+
+.ui-group__options {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.ui-group--inline .ui-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.ui-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: var(--target-comfortable);
+  padding: var(--space-2) 0;
+  cursor: pointer;
+}
+
+.ui-choice input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ui-choice__hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.ui-group--invalid .ui-group__options {
+  border-left: 3px solid var(--danger);
+  padding-left: var(--space-3);
+}

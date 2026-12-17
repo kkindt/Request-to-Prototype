@@ -1,0 +1,158 @@
+import { Hono } from 'hono';
+import { demoNow, localDate } from '../shared/dates.ts';
+import { canRecord, canViewScorecard, canViewVendorContact, isRole } from '../shared/permissions.ts';
+import { boardQuerySchema, eventBodySchema, scorecardQuerySchema } from '../shared/schemas.ts';
+import { buildScorecard, windowStart } from '../shared/scorecard.ts';
+import { deriveStatus, STATUS_ORDER } from '../shared/status.ts';
+import type {
+  BoardResponse,
+  DeliveryDetail,
+  DeliverySummary,
+  MetaResponse,
+  Role,
+  ScorecardResponse,
+} from '../shared/types.ts';
+import { scorecardCsv } from './csv.ts';
+import * as db from './db.ts';
+import { planEvent } from './events.ts';
+
+export interface AppEnv {
+  DB: D1Database;
+  DEMO_TODAY: string;
+}
+
+type Vars = { role: Role; clock: (timeZone: string) => Date };
+
+export interface AppOptions {
+  /** The real clock. Tests pass a fixed one. */
+  clock?: () => Date;
+}
+
+/**
+ * The role arrives in a header from the role switcher. This is a demo
+ * stand-in for sign-in and is not security: anyone can send any role.
+ * The README and the app both say so.
+ */
+export const ROLE_HEADER = 'X-Demo-Role';
+
+function summarize(item: db.BoardRow, now: Date, timeZone: string): DeliverySummary {
+  const count = item.lines.length;
+  const first = item.lines[0]?.item ?? 'No items';
+  return {
+    ...item.record,
+    ...deriveStatus(item.record, now, timeZone),
+    vendor: item.vendor,
+    itemsSummary: count > 1 ? `${first} and ${count - 1} more` : first,
+  };
+}
+
+export function createApp({ clock = () => new Date() }: AppOptions = {}) {
+  const app = new Hono<{ Bindings: AppEnv; Variables: Vars }>().basePath('/api');
+
+  app.use('*', async (c, next) => {
+    const role = c.req.header(ROLE_HEADER);
+    if (!isRole(role)) {
+      return c.json({ error: 'Choose a role first. Send X-Demo-Role: receiving, buyer or manager.' }, 401);
+    }
+    c.set('role', role);
+    const real = clock();
+    c.set('clock', (timeZone) => demoNow(real, c.env.DEMO_TODAY, timeZone));
+    await next();
+  });
+
+  app.get('/meta', async (c) => {
+    const body: MetaResponse = { today: c.env.DEMO_TODAY, warehouses: await db.listWarehouses(c.env.DB) };
+    return c.json(body);
+  });
+
+  app.get('/deliveries', async (c) => {
+    const query = boardQuerySchema.safeParse(c.req.query());
+    if (!query.success) return c.json({ error: 'Check the warehouse and date.', issues: query.error.issues }, 400);
+    const warehouse = await db.getWarehouse(c.env.DB, query.data.warehouse);
+    if (!warehouse) return c.json({ error: 'No warehouse with that id.' }, 404);
+
+    const now = c.get('clock')(warehouse.timeZone);
+    const today = localDate(now, warehouse.timeZone);
+    const date = query.data.date ?? today;
+    const rows = await db.listBoard(c.env.DB, warehouse, date, canViewVendorContact(c.get('role')));
+    const deliveries = rows
+      .map((row) => summarize(row, now, warehouse.timeZone))
+      .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+    const body: BoardResponse = { warehouse, date, today, deliveries };
+    return c.json(body);
+  });
+
+  app.get('/deliveries/:id', async (c) => {
+    const found = await db.getDelivery(c.env.DB, c.req.param('id'), canViewVendorContact(c.get('role')));
+    if (!found) return c.json({ error: 'No delivery with that id.' }, 404);
+    const body: DeliveryDetail = {
+      ...summarize(found, c.get('clock')(found.warehouse.timeZone), found.warehouse.timeZone),
+      warehouse: found.warehouse,
+      lines: found.lines,
+      events: found.events,
+    };
+    return c.json(body);
+  });
+
+  app.post('/deliveries/:id/events', async (c) => {
+    let raw: unknown;
+    try {
+      raw = await c.req.json();
+    } catch {
+      return c.json({ error: 'Send a JSON body.' }, 400);
+    }
+    const parsed = eventBodySchema.safeParse(raw);
+    if (!parsed.success) return c.json({ error: 'Check the details and try again.', issues: parsed.error.issues }, 400);
+
+    // Checked on the server for every write, whatever the client showed.
+    const decision = canRecord(c.get('role'), parsed.data.kind);
+    if (!decision.allowed) {
+      return c.json({ error: decision.mode === 'explain' ? decision.reason : 'Not allowed for this role.' }, 403);
+    }
+
+    const id = c.req.param('id');
+    const current = await db.getDeliveryRecord(c.env.DB, id);
+    if (!current) return c.json({ error: 'No delivery with that id.' }, 404);
+    const warehouse = await db.getWarehouse(c.env.DB, current.warehouseId);
+    if (!warehouse) return c.json({ error: 'No warehouse for this delivery.' }, 500);
+
+    const plan = planEvent(current, parsed.data, c.get('clock')(warehouse.timeZone).toISOString());
+    if (!plan.ok) return c.json({ error: plan.error }, 409);
+
+    await db.saveEvents(c.env.DB, id, plan.next, plan.events, c.get('role'), plan.fillReceived);
+    return c.json({ ok: true, kinds: plan.events.map((e) => e.kind) }, 201);
+  });
+
+  async function scorecard(env: AppEnv, role: Role, weeks: number): Promise<ScorecardResponse> {
+    const to = env.DEMO_TODAY;
+    const vendors = await db.listVendors(env.DB, canViewVendorContact(role));
+    const deliveries = await db.listForScorecard(env.DB, windowStart(to, weeks), to);
+    return buildScorecard(deliveries, vendors, to, weeks);
+  }
+
+  app.get('/scorecard', async (c) => {
+    if (!canViewScorecard(c.get('role')).allowed) return c.json({ error: 'The scorecard is for buyers and managers.' }, 403);
+    const query = scorecardQuerySchema.safeParse(c.req.query());
+    if (!query.success) return c.json({ error: 'Weeks must be a whole number from 1 to 26.' }, 400);
+    return c.json(await scorecard(c.env, c.get('role'), query.data.weeks));
+  });
+
+  app.get('/scorecard.csv', async (c) => {
+    if (!canViewScorecard(c.get('role')).allowed) return c.json({ error: 'The scorecard is for buyers and managers.' }, 403);
+    const query = scorecardQuerySchema.safeParse(c.req.query());
+    if (!query.success) return c.json({ error: 'Weeks must be a whole number from 1 to 26.' }, 400);
+    const data = await scorecard(c.env, c.get('role'), query.data.weeks);
+    return c.body(scorecardCsv(data), 200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="vendor-scorecard-${data.from}-to-${data.to}.csv"`,
+    });
+  });
+
+  app.notFound((c) => c.json({ error: 'Not found.' }, 404));
+  app.onError((err, c) => {
+    console.error(err);
+    return c.json({ error: 'Something went wrong on our side. Try again.' }, 500);
+  });
+
+  return app;
+}

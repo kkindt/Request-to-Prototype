@@ -1,0 +1,56 @@
+import type { Role } from '../shared/types.ts';
+import type { EventBody } from '../shared/schemas.ts';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Every call carries the demo role. The Worker checks it again on every write. */
+async function request(path: string, role: Role, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('X-Demo-Role', role);
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError('Could not reach the server. Check your connection and try again.', 0);
+  }
+  if (!res.ok) {
+    let message = 'Something went wrong. Try again.';
+    try {
+      const body = (await res.json()) as { error?: string };
+      if (body.error) message = body.error;
+    } catch {
+      // Not JSON; keep the general message.
+    }
+    throw new ApiError(message, res.status);
+  }
+  return res;
+}
+
+export async function getJson<T>(path: string, role: Role): Promise<T> {
+  return (await request(path, role)).json() as Promise<T>;
+}
+
+export async function recordEvent(id: string, role: Role, body: EventBody): Promise<void> {
+  await request(`/deliveries/${encodeURIComponent(id)}/events`, role, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function downloadCsv(path: string, role: Role, filename: string): Promise<void> {
+  const blob = await (await request(path, role)).blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

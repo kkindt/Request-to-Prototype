@@ -1,0 +1,35 @@
+.ui-error-summary {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 2px solid var(--danger);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  max-width: 40rem;
+}
+
+.ui-error-summary__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  color: var(--danger);
+  font-size: var(--text-lg);
+}
+
+.ui-error-summary__count {
+  margin-bottom: var(--space-2);
+}
+
+.ui-error-summary__list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.ui-error-summary__list li + li {
+  margin-top: var(--space-1);
+}
+
+.ui-error-summary__list a {
+  color: var(--danger);
+  font-weight: var(--weight-medium);
+}

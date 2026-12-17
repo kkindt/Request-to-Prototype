@@ -1,0 +1,48 @@
+{
+  "name": "request-to-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A vague business request taken to a deployed prototype: discovery, design, an AI-assisted build and an honest build log. Fictional client, synthetic data.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "npm run build && vite preview",
+    "typecheck": "tsc -b",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "seed": "node scripts/seed.ts",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply request-to-prototype --remote",
+    "check:app": "node scripts/check-app.mjs",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "deploy": "npm run build && npm run deploy:cloudflare",
+    "deploy:cloudflare": "wrangler deploy && npm run db:migrate:remote",
+    "cf-typegen": "wrangler types"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "hono": "^5.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.2",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
+    "oxlint": "^1.98.0",
+    "playwright": "^1.66.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1",
+    "wrangler": "^4.175.0"
+  }
+}

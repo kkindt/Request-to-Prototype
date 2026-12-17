@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint (oxlint with accessibility rules)
+        run: npm run lint
+      - name: Rule, scorecard, API and seed tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Deploy dry run (checks the Worker bundle and bindings)
+        run: npx wrangler deploy --dry-run
+      - name: Install Chromium for browser checks
+        run: npx playwright install --with-deps chromium
+      - name: Browser checks (axe, 44px targets, phone reflow, states, keyboard flow)
+        run: |
+          npm run db:migrate:local
+          npx vite preview --port 4173 --strictPort &
+          npx wait-on --timeout 60000 http://localhost:4173
+          npm run check:app
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/

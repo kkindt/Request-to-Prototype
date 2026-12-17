@@ -1,0 +1,34 @@
+.ui-select {
+  position: relative;
+  display: block;
+}
+
+.ui-select__control {
+  appearance: none;
+  padding-right: calc(var(--space-3) * 2 + 12px);
+  cursor: pointer;
+}
+
+/* Chevron drawn with borders so it follows currentColor and forced colors */
+.ui-select::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--text);
+  border-bottom: 2px solid var(--text);
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .ui-select__control {
+    appearance: auto;
+    padding-right: var(--space-3);
+  }
+  .ui-select::after {
+    display: none;
+  }
+}

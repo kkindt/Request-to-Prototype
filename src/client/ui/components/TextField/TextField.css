@@ -1,0 +1,5 @@
+.ui-input--multiline {
+  min-height: 6rem;
+  resize: vertical;
+  line-height: var(--leading);
+}

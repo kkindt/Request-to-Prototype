@@ -1,0 +1,153 @@
+/*
+ * Design tokens, two layers.
+ *
+ * Layer 1 (raw): a fixed scale of values with no meaning attached.
+ * Layer 2 (roles): named jobs such as --surface or --text-muted.
+ *
+ * Components read role tokens only. Light and dark are two sets of role
+ * values, so no component ever branches on theme. src/tokens/contrast.test.ts
+ * reads this file and fails the build if a text pair drops below 4.5:1 or a
+ * UI boundary or focus ring drops below 3:1, in either theme.
+ */
+
+/* ---------- Layer 1: raw values ---------- */
+:root {
+  --raw-frost-50: #f5f8fa;
+  --raw-frost-100: #eef2f5;
+  --raw-frost-150: #eef1f4;
+  --raw-frost-200: #e1e7ec;
+  --raw-frost-300: #d3dbe1;
+  --raw-slate-500: #7a8a96;
+  --raw-slate-700: #4b5a66;
+  --raw-slate-900: #17232b;
+  --raw-white: #ffffff;
+
+  --raw-night-950: #0f1619;
+  --raw-night-925: #121b1f;
+  --raw-night-900: #172126;
+  --raw-night-850: #223037;
+  --raw-night-800: #2c3a41;
+  --raw-night-500: #7d8f99;
+  --raw-night-300: #a5b4bc;
+  --raw-night-100: #e4ecef;
+
+  --raw-teal-950: #08201f;
+  --raw-teal-800: #0a5052;
+  --raw-teal-700: #0d6466;
+  --raw-teal-300: #7dd3ce;
+  --raw-teal-400: #5cc2bc;
+  --raw-teal-50: #e6f3f2;
+  --raw-teal-900: #12302f;
+
+  --raw-red-700: #b42318;
+  --raw-red-50: #fdeceb;
+  --raw-red-300: #ff8f84;
+  --raw-red-950: #3a1d1b;
+  --raw-green-700: #1d6b3a;
+  --raw-green-50: #e8f4ec;
+  --raw-green-300: #7fd49b;
+  --raw-green-950: #163222;
+  --raw-amber-700: #8a5300;
+  --raw-amber-50: #fdf3e1;
+  --raw-amber-300: #f2bd5c;
+  --raw-amber-950: #382a12;
+  --raw-blue-700: #1f5c99;
+  --raw-blue-50: #e8f0f9;
+  --raw-blue-300: #8cbcf0;
+  --raw-blue-950: #152a40;
+
+  /* Spacing: 4px base */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Type: system stack, modest scale */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --leading: 1.5;
+  --leading-tight: 1.25;
+  --weight-regular: 400;
+  --weight-medium: 550;
+  --weight-bold: 650;
+
+  /* Shape */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-pill: 999px;
+  --border-width: 1px;
+
+  /* Focus */
+  --focus-width: 3px;
+  --focus-offset: 2px;
+
+  /* Targets: WCAG 2.5.8 needs 24px, primary controls aim for 44px */
+  --target-min: 24px;
+  --target-comfortable: 44px;
+
+  /* Sticky header height, used for scroll-padding (WCAG 2.4.11) */
+  --header-height: 4rem;
+
+  --duration-fast: 120ms;
+}
+
+/* ---------- Layer 2: roles, light ---------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --page: var(--raw-frost-100);
+  --surface: var(--raw-white);
+  --surface-sunken: var(--raw-frost-50);
+  --surface-neutral: var(--raw-frost-150);
+  --surface-selected: var(--raw-teal-50);
+  --border: var(--raw-frost-300);
+  --border-strong: var(--raw-slate-500);
+  --text: var(--raw-slate-900);
+  --text-muted: var(--raw-slate-700);
+  --accent: var(--raw-teal-700);
+  --accent-hover: var(--raw-teal-800);
+  --on-accent: var(--raw-white);
+  --focus-ring: var(--raw-teal-700);
+  --danger: var(--raw-red-700);
+  --danger-surface: var(--raw-red-50);
+  --success: var(--raw-green-700);
+  --success-surface: var(--raw-green-50);
+  --warning: var(--raw-amber-700);
+  --warning-surface: var(--raw-amber-50);
+  --info: var(--raw-blue-700);
+  --info-surface: var(--raw-blue-50);
+}
+
+/* ---------- Layer 2: roles, dark ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: var(--raw-night-950);
+  --surface: var(--raw-night-900);
+  --surface-sunken: var(--raw-night-925);
+  --surface-neutral: var(--raw-night-850);
+  --surface-selected: var(--raw-teal-900);
+  --border: var(--raw-night-800);
+  --border-strong: var(--raw-night-500);
+  --text: var(--raw-night-100);
+  --text-muted: var(--raw-night-300);
+  --accent: var(--raw-teal-400);
+  --accent-hover: var(--raw-teal-300);
+  --on-accent: var(--raw-teal-950);
+  --focus-ring: var(--raw-teal-300);
+  --danger: var(--raw-red-300);
+  --danger-surface: var(--raw-red-950);
+  --success: var(--raw-green-300);
+  --success-surface: var(--raw-green-950);
+  --warning: var(--raw-amber-300);
+  --warning-surface: var(--raw-amber-950);
+  --info: var(--raw-blue-300);
+  --info-surface: var(--raw-blue-950);
+}

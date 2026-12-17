@@ -1,0 +1,110 @@
+.ui-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: var(--border-width) solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.ui-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-md);
+}
+
+.ui-table__caption {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  font-weight: var(--weight-bold);
+  font-size: var(--text-lg);
+}
+
+.ui-table th,
+.ui-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ui-table thead th,
+.ui-table thead td {
+  background: var(--surface-sunken);
+  border-bottom-color: var(--border-strong);
+  color: var(--text);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.ui-table tbody th {
+  font-weight: var(--weight-medium);
+}
+
+.ui-table tfoot th,
+.ui-table tfoot td {
+  border-top: 2px solid var(--border-strong);
+  border-bottom: 0;
+  font-weight: var(--weight-bold);
+}
+
+.ui-table__cell--end {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-table__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--target-min);
+  margin: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ui-table__sort:hover {
+  border-color: var(--border-strong);
+}
+
+.ui-table__select {
+  width: 2.75rem;
+}
+
+.ui-table__select input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ui-table__row--selected > * {
+  background: var(--surface-selected);
+}
+
+.ui-table__status {
+  padding: var(--space-5) var(--space-4) !important;
+  text-align: center !important;
+  color: var(--text-muted);
+}
+
+.ui-table__spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: var(--space-2);
+  vertical-align: -0.15em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-spin 0.8s linear infinite;
+}
+
+.ui-table tbody tr:last-child > * {
+  border-bottom: 0;
+}

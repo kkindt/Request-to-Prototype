@@ -1,0 +1,210 @@
+// Browser checks on the built app: axe on every screen in light and dark,
+// 44px targets on the Today board, no sideways scroll at phone width, the
+// empty, loading and error states, and a keyboard run of the mark-short flow.
+// Screenshots go to screenshots/ to be looked at, not just generated.
+//
+// Needs the app running: npm run build && npx vite preview --port 4173
+// (with local migrations applied: npm run db:migrate:local).
+// Set CHROMIUM_PATH to use a browser outside Playwright's cache.
+import { mkdirSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BASE_URL ?? 'http://localhost:4173';
+const axeSource = readFileSync(new URL('../node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+mkdirSync('screenshots', { recursive: true });
+
+const executablePath = process.env.CHROMIUM_PATH;
+const browser = await chromium.launch(executablePath ? { executablePath, args: ['--no-sandbox'] } : {});
+const failures = [];
+const fail = (msg) => {
+  failures.push(msg);
+  console.error(`  ✗ ${msg}`);
+};
+const pass = (msg) => console.log(`  ✓ ${msg}`);
+
+async function page({ width = 1280, height = 900, theme = 'light', role = 'receiving' } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
+  await context.addInitScript(
+    ([t, r]) => {
+      localStorage.setItem('rtp-theme', t);
+      localStorage.setItem('rtp-role', r);
+    },
+    [theme, role],
+  );
+  const p = await context.newPage();
+  p.on('pageerror', (err) => fail(`page error: ${err.message}`));
+  p.on('console', (m) => {
+    if (m.type() === 'error' && !m.text().includes('Failed to load resource')) fail(`console error: ${m.text()}`);
+  });
+  return p;
+}
+
+async function axe(p, label) {
+  await p.addScriptTag({ content: axeSource });
+  const result = await p.evaluate(async () => {
+    // eslint-disable-next-line no-undef
+    const r = await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] });
+    return r.violations.map((v) => `${v.id}: ${v.nodes.length} node(s), e.g. ${v.nodes[0]?.target.join(' ')}`);
+  });
+  if (result.length) fail(`axe on ${label}: ${result.join('; ')}`);
+  else pass(`axe clean: ${label}`);
+}
+
+async function noSidewaysScroll(p, label) {
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  if (over > 0) fail(`${label}: page scrolls sideways by ${over}px`);
+  else pass(`${label}: no sideways scroll`);
+}
+
+async function shot(p, name) {
+  await p.screenshot({ path: `screenshots/${name}.png`, fullPage: true });
+}
+
+const board = `${BASE}/#/`;
+
+for (const theme of ['light', 'dark']) {
+  for (const [label, width, height] of [
+    ['phone', 390, 844],
+    ['desktop', 1280, 900],
+  ]) {
+    console.log(`Today board, ${label}, ${theme}`);
+    const p = await page({ width, height, theme, role: 'receiving' });
+    await p.goto(board);
+    await p.getByRole('heading', { level: 2, name: /^Late/ }).waitFor();
+    await axe(p, `board ${label} ${theme}`);
+    if (label === 'phone') {
+      await noSidewaysScroll(p, `board ${theme}`);
+      const small = await p.evaluate(() =>
+        [...document.querySelectorAll('.groups button, .summary a, .topbar select, .nav a')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 0 && (r.height < 44 || r.width < 44)).length,
+      );
+      if (small) fail(`board ${theme}: ${small} target(s) under 44px`);
+      else pass('board targets are at least 44px');
+    }
+    await shot(p, `board-${label}-${theme}`);
+    await p.context().close();
+  }
+}
+
+console.log('Detail and scorecard');
+for (const theme of ['light', 'dark']) {
+  const p = await page({ theme, role: 'buyer' });
+  await p.goto(board);
+  await p.locator('.card__vendor a').first().click();
+  await p.getByRole('heading', { level: 2, name: 'History' }).waitFor();
+  await axe(p, `detail ${theme}`);
+  await shot(p, `detail-desktop-${theme}`);
+  await p.goto(`${BASE}/#/scorecard`);
+  await p.getByRole('heading', { level: 2, name: 'By vendor' }).waitFor();
+  await axe(p, `scorecard ${theme}`);
+  await shot(p, `scorecard-desktop-${theme}`);
+  await p.context().close();
+}
+{
+  const p = await page({ width: 390, height: 844, role: 'manager' });
+  await p.goto(`${BASE}/#/scorecard`);
+  await p.getByRole('heading', { level: 2, name: 'By vendor' }).waitFor();
+  await noSidewaysScroll(p, 'scorecard phone');
+  await shot(p, 'scorecard-phone-light');
+  await p.goto(`${BASE}/#/delivery/D-1001`);
+  await p.getByRole('heading', { level: 2, name: 'History' }).waitFor();
+  await noSidewaysScroll(p, 'detail phone');
+  await shot(p, 'detail-phone-light');
+  await p.context().close();
+}
+
+console.log('Permissions in the UI');
+{
+  const p = await page({ role: 'receiving' });
+  await p.goto(`${BASE}/#/scorecard`);
+  await p.getByText('The vendor scorecard is for buyers and managers.').waitFor();
+  if (await p.getByRole('link', { name: 'Scorecard' }).count()) fail('receiving lead sees the Scorecard link');
+  else pass('receiving lead has no Scorecard link and gets an explanation');
+  await p.goto(board);
+  await p.getByRole('heading', { level: 2, name: /^Late/ }).waitFor();
+  if (await p.getByRole('button', { name: 'Change date' }).count()) fail('receiving lead sees Change date');
+  else pass('receiving lead sees no buyer actions');
+  await p.context().close();
+}
+{
+  const p = await page({ role: 'manager' });
+  await p.goto(board);
+  await p.getByRole('heading', { level: 2, name: /^Late/ }).waitFor();
+  const n = await p.locator('.groups button').count();
+  if (n) fail(`manager sees ${n} action buttons on the board`);
+  else pass('manager sees no actions on the board');
+  await p.context().close();
+}
+
+console.log('Empty, loading and error states');
+{
+  const p = await page({ width: 390, height: 844 });
+  await p.goto(board);
+  await p.locator('.board-controls input[type=date]').fill('2027-06-01');
+  await p.getByText(/No deliveries expected/).waitFor();
+  await axe(p, 'empty board');
+  await shot(p, 'state-empty-phone');
+  pass('empty state shows');
+  await p.context().close();
+}
+{
+  const p = await page({ width: 390, height: 844 });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  await p.route('**/api/deliveries?*', async (route) => {
+    await gate;
+    await route.continue();
+  });
+  await p.goto(board);
+  await p.getByText('Loading deliveries…').waitFor();
+  await shot(p, 'state-loading-phone');
+  pass('loading state shows');
+  release();
+  await p.context().close();
+}
+{
+  const p = await page({ width: 390, height: 844 });
+  await p.route('**/api/deliveries?*', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong on our side. Try again."}' }));
+  await p.goto(board);
+  await p.getByText("The board didn't load.").waitFor();
+  await axe(p, 'error board');
+  await shot(p, 'state-error-phone');
+  pass('error state shows with Try again');
+  await p.context().close();
+}
+
+console.log('Keyboard: mark a delivery short');
+{
+  const p = await page({ width: 390, height: 844, role: 'receiving' });
+  await p.goto(board);
+  await p.getByRole('heading', { level: 2, name: /^At risk/ }).waitFor();
+  const group = p.locator('section.group--at_risk');
+  const vendor = await group.locator('.card__vendor a').first().innerText();
+  const button = group.getByRole('button', { name: 'Mark short or damaged' }).first();
+  const started = Date.now();
+  await button.focus();
+  await p.keyboard.press('Enter');
+  const dialog = p.getByRole('dialog');
+  await dialog.waitFor();
+  // Tab to the reason group, pick the first reason with Space, then submit.
+  await dialog.getByRole('radio', { name: 'Vendor shipped short' }).focus();
+  await p.keyboard.press('Space');
+  await dialog.getByRole('button', { name: 'Mark short' }).focus();
+  await p.keyboard.press('Enter');
+  await p.getByText(`Marked short: ${vendor}`).waitFor();
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  const focused = await p.evaluate(() => document.activeElement?.textContent ?? '');
+  if (focused.trim() !== vendor) fail(`focus after marking short is on "${focused}", expected the delivery link`);
+  else pass(`focus returns to the delivery after it moves to Arrived`);
+  await shot(p, 'flow-marked-short-phone');
+  pass(`mark short by keyboard works (scripted run ${seconds}s; the timed task by a person is separate)`);
+  await p.context().close();
+}
+
+await browser.close();
+if (failures.length) {
+  console.error(`\n${failures.length} check(s) failed.`);
+  process.exit(1);
+}
+console.log('\nAll browser checks passed.');

@@ -1,0 +1,129 @@
+# Design notes
+
+Decisions made while building the prototype, and why. Discovery decisions
+(what to build) are in `discovery.md` and `brief.md`. This file covers how.
+
+> Fictional client, synthetic data. See the README.
+
+## Figma step: not done yet
+
+The plan puts a short Figma file (Today board at phone and desktop width,
+the mark-short flow) before the build. It was skipped for this first build
+because Kristopher hasn't yet said whether he has a Figma account or how
+much design time he wants (an open question in the project brief). The
+screens were designed in code from the brief's layout rules instead:
+dock-first, one column on a phone, 44px targets, status as icon plus word,
+most urgent group first. The Playwright screenshots in `images/` stand in
+until there's a Figma file to compare against.
+
+## The status rule lives in one file
+
+`src/shared/status.ts` holds the rule agreed in discovery: vendors confirm 2
+days before the expected date; late means not arrived by the end of the
+expected date in the warehouse's local time; at risk means inside the 2-day
+window without a confirmation, or flagged by a buyer. The Worker uses it to
+build every response. The client uses the same file for the group names and
+the rule text shown under each group heading. Status is never stored.
+
+Order of precedence: Arrived, then Late, then Flagged, then Unconfirmed in the
+window, then On track. Late wins over a buyer's flag because the truck is
+already overdue.
+
+## On time is measured against the first promised date
+
+When a buyer changes the expected date, the board uses the new date (that's
+when the dock should expect the truck), but the scorecard still measures on
+time against `original_expected_date`. Otherwise a vendor could stay "on
+time" by calling ahead every time. The date change records the reason,
+which feeds the "why deliveries were late" table. **For Kristopher to
+confirm:** this is the usual way to measure vendor on-time performance, but
+it is my call, not something agreed in discovery.
+
+## Three rates, never averaged
+
+On time, in full and no damage are each hits over total across every
+delivery in the 8-week window. Weekly rates are shown, but the 8-week figure
+is never an average of them (Project 1's rule). Short and damaged deliveries
+count against in full and no damage, not against on time (agreed in
+discovery). A delivery that is past due and still missing counts as late,
+but not in the in-full or damage rates, because nothing arrived to check.
+
+## Marking short or damaged also marks it arrived
+
+At the dock, finding a short delivery means the truck is here. So "Mark
+short or damaged" on a delivery not yet marked arrived records two events,
+arrived and short, in one tap. This keeps the timed task (under 30 seconds)
+to one dialog.
+
+## Event log with a projection
+
+Every change is a row in `delivery_events` with who (role) and when. The
+columns on `deliveries` (expected date, confirmed, arrived, flagged, short,
+damaged) are a projection of those events, written in the same D1 batch.
+Reads stay simple and the history is complete.
+
+## Permissions
+
+| Action | Receiving lead | Buyer | Manager |
+|---|---|---|---|
+| Mark arrived, short, damaged | Yes | No | No |
+| Record confirmation, change date, flag, remove flag | No | Yes | No |
+| Add a note | Yes | Yes | Yes |
+| Vendor scorecard and CSV | Hidden | Yes | Yes |
+| Vendor contact details | Left out of the data | Yes | Yes |
+
+The policy is `src/shared/permissions.ts`, with the same allow / hide /
+explain shape as the Project 2 library. The Worker checks it on every write
+and shapes reads with it (contact details are removed from the JSON, not
+hidden in the page). The client uses it only to decide what to draw. On the
+dock screen, actions a role can't take are left out rather than shown
+disabled, to keep cards short; the page says in one line what each role can
+do.
+
+The role travels in an `X-Demo-Role` header from the role switcher. That is
+a demo stand-in for sign-in and is not security: anyone can send any role.
+The app and the README both say so.
+
+## The demo clock
+
+The seed data is fixed around 17 Dec 2026 (`DEMO_TODAY` in `wrangler.jsonc`),
+so the demo doesn't go stale. The Worker treats "now" as the real time of
+day at the warehouse, moved onto that date in the warehouse's own time zone.
+An earlier version moved the UTC date instead, which showed the previous
+day's board to anyone in the US evening (see the build log). A real
+deployment would drop `DEMO_TODAY` and use the real clock.
+
+## Reused from Project 2, and where it didn't fit
+
+Copied into `src/client/ui/` (Project 2 is not published as a package):
+tokens, base styles, Button, StatusBadge, EmptyState, Alert, Toast, Dialog,
+FormField, TextField, Select, RadioGroup, CheckboxGroup (for its shared
+styles and option type), ErrorSummary, DataTable, and the icons, announce and
+focus helpers. All used as they were.
+
+Where it didn't fit:
+- `EmptyState` only takes heading levels 2 to 4, so the page-level empty and
+  no-permission screens put their own `h1` above it.
+- Project 2's `permissions.ts` lives in the client. Here the rule must be
+  shared with the Worker, so the same Decision shape was re-declared in
+  `src/shared/permissions.ts` instead of importing the client copy.
+- The Dialog focuses its close button first, which is the library's
+  behavior. For the flag dialog the note box would be a better first stop;
+  left as is to keep the component unchanged.
+
+## Platform: Vite plugin 1.x and Wrangler
+
+At build time the newest Cloudflare Vite plugin (2.x, released 8 Dec 2026)
+no longer reads `wrangler.jsonc` and expects a new `cloudflare.config.ts`
+with the new `cf` CLI. Its migration left manual steps for D1 migrations,
+and D1 migration commands in `cf` need a database id rather than a name.
+Cloudflare's own React template still uses Wrangler and plugin 1.x, and
+1.72.2 (11 Dec 2026) supports Vite 8. So the project pins plugin 1.72.2 and
+deploys with Wrangler, which also works with Workers Builds' default
+`npx wrangler deploy`. Moving to `cloudflare.config.ts` is in
+`next-steps.md`.
+
+## Hash routing
+
+Three pages (`#/`, `#/delivery/:id`, `#/scorecard`) don't need a router
+library. Focus moves to the new page's `h1` on every navigation.
