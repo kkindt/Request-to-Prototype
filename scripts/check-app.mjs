@@ -114,6 +114,18 @@ for (const theme of ['light', 'dark']) {
   await p.context().close();
 }
 
+console.log('Button names on the board');
+for (const role of ['receiving', 'buyer']) {
+  const p = await page({ role });
+  await p.goto(board);
+  await p.getByRole('heading', { level: 2, name: /^Late/ }).waitFor();
+  const names = await p.locator('.card .actions button').evaluateAll((els) => els.map((el) => el.textContent.trim()));
+  if (names.length === 0) fail(`${role}: no action buttons found on the board`);
+  else if (new Set(names).size !== names.length) fail(`${role}: two buttons on the board have the same name`);
+  else pass(`${role}: all ${names.length} action buttons say which delivery they are for`);
+  await p.context().close();
+}
+
 console.log('Permissions in the UI');
 {
   const p = await page({ role: 'receiving' });
@@ -194,6 +206,8 @@ console.log('Keyboard: mark a delivery short');
   await p.keyboard.press('Enter');
   await p.getByText(`Marked short: ${vendor}`).waitFor();
   const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  // Focus moves once the board has reloaded, a moment after the toast shows.
+  await p.waitForFunction((v) => document.activeElement?.textContent?.trim() === v, vendor, { timeout: 3000 }).catch(() => {});
   const focused = await p.evaluate(() => document.activeElement?.textContent ?? '');
   if (focused.trim() !== vendor) fail(`focus after marking short is on "${focused}", expected the delivery link`);
   else pass(`focus returns to the delivery after it moves to Arrived`);

@@ -121,6 +121,20 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
   by keyboard with focus returning to the delivery. Screenshots looked at by
   Claude; **still to be looked at by Kristopher.**
 
+## 5. Button names on the Today board (22 Dec 2026)
+
+- **Prompt and context:** A review of the repo found that every card had a
+  "Mark arrived" button with the same accessible name, so a screen reader
+  user moving by button could not tell them apart.
+- **Generated:** Visually hidden text on each delivery action with the
+  vendor and PO number ("Mark arrived for Hollowmere Dairy, PO-40440"), and
+  a browser check that no two action buttons on the board share a name.
+  The mark-short check now waits for the board to reload before it reads
+  focus; it could fail at random before.
+- **Changed by hand:** Nothing. Claude Code found and fixed this.
+- **Checked by:** `npm run check` and `npm run check:app`. Not yet heard with
+  a screen reader.
+
 ## Not done yet
 
 - Figma screens (waiting on Kristopher's answer about Figma).

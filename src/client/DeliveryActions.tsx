@@ -37,6 +37,9 @@ export function DeliveryActions({ delivery, role, onDone, focusTargetId }: Props
   const can = (kind: ActionKind) => canRecord(role, kind).allowed;
   const name = delivery.vendor.name;
   const arrived = Boolean(delivery.arrivedAt);
+  // The board repeats these buttons on every card, so each one also names its delivery.
+  // The PO number is there because one vendor can have two deliveries on a day.
+  const forDelivery = <span className="visually-hidden"> for {name}, {delivery.poNumber}</span>;
 
   async function send(body: EventBody, done: string): Promise<string | null> {
     setBusy(body.kind);
@@ -60,42 +63,42 @@ export function DeliveryActions({ delivery, role, onDone, focusTargetId }: Props
   if (!arrived && can('arrived')) {
     buttons.push(
       <Button key="arrived" variant="primary" loading={busy === 'arrived'} onClick={() => send({ kind: 'arrived' }, 'Marked arrived')}>
-        Mark arrived
+        Mark arrived{forDelivery}
       </Button>,
     );
   }
   if (can('short') && !(delivery.short && delivery.damaged)) {
     buttons.push(
       <Button key="problem" onClick={() => setOpen('problem')}>
-        {arrived ? 'Report short or damaged' : 'Mark short or damaged'}
+        {arrived ? 'Report short or damaged' : 'Mark short or damaged'}{forDelivery}
       </Button>,
     );
   }
   if (!arrived && !delivery.confirmedAt && can('confirmed')) {
     buttons.push(
       <Button key="confirm" variant="primary" loading={busy === 'confirmed'} onClick={() => send({ kind: 'confirmed' }, 'Confirmation recorded')}>
-        Record confirmation
+        Record confirmation{forDelivery}
       </Button>,
     );
   }
   if (!arrived && can('date_changed')) {
     buttons.push(
       <Button key="date" onClick={() => setOpen('date')}>
-        Change date
+        Change date{forDelivery}
       </Button>,
     );
   }
   if (!arrived && !delivery.flagged && can('flagged')) {
     buttons.push(
       <Button key="flag" onClick={() => setOpen('flag')}>
-        Flag at risk
+        Flag at risk{forDelivery}
       </Button>,
     );
   }
   if (delivery.flagged && can('unflagged')) {
     buttons.push(
       <Button key="unflag" loading={busy === 'unflagged'} onClick={() => send({ kind: 'unflagged' }, 'Flag removed')}>
-        Remove flag
+        Remove flag{forDelivery}
       </Button>,
     );
   }

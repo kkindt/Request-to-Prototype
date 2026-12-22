@@ -24,5 +24,13 @@
     // The seed data is fixed around this date, so the demo treats it as
     // "today" (see docs/design-notes.md, demo clock).
     "DEMO_TODAY": "2026-12-17"
+  },
+  // Branch builds run `wrangler preview`, which stops without this block and
+  // doesn't inherit bindings. To give previews data, create a separate D1
+  // database for them and bind it here as "DB" with its database_id.
+  "previews": {
+    "vars": {
+      "DEMO_TODAY": "2026-12-17"
+    }
   }
 }
