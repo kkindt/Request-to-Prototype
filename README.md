@@ -152,8 +152,15 @@ npm run check              # typecheck, lint, tests, build
 Deploy (needs a Cloudflare account): `npm run deploy` builds, deploys with
 Wrangler (which creates the D1 database on first deploy) and applies the
 migrations to it. With Cloudflare Workers Builds connected to the repo, use
-`npm run build` as the build command and `npm run deploy:cloudflare` as the
-deploy command.
+these commands:
+
+| Setting | Command |
+|---|---|
+| Build | `npm run build` |
+| Deploy (`main`) | `npm run deploy:cloudflare` |
+| Preview (other branches) | `npx wrangler preview` |
+
+Don't use `npm run preview` there: it starts a local server and never exits.
 
 ## License
 
