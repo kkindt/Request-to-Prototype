@@ -50,6 +50,13 @@ export interface DeliveryEvent {
   kind: EventKind;
   reason: string | null;
   detail: string | null;
+  /** 'hidden' means there is a photo, but another browser added it (see docs/design-notes.md). */
+  photo: 'visible' | 'hidden' | null;
+}
+
+export interface PhotoResponse {
+  /** JPEG bytes as base64. */
+  jpeg: string;
 }
 
 /** The stored facts about a delivery. Status is never stored; see status.ts. */

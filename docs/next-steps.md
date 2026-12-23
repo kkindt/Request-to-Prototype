@@ -13,6 +13,7 @@ are available to test against.
 | Text alert when a delivery turns late | Same as above, plus SMS costs and opt-in | 2 to 3 days |
 | Purchasing or ERP integration for POs and lines | Depends on the client's system; seed data stands in | 1 to 3 weeks |
 | Received quantities per line at the dock (count, not just short) | The prototype records short with a reason; line counts were not a discovery ask | 2 days |
+| Delivery images visible to the whole team | Needs sign-in first; the public demo shows an image only to the browser that added it. Includes moving images to file storage | 1 to 2 days, after sign-in |
 | Manager-tunable at-risk window (2 days today) | One agreed rule is easier to trust first | 1 day |
 | Route tracking, carrier APIs, inventory levels | A different problem from the one in the brief | Not estimated |
 | Native mobile app | The web app works on a phone at the dock | Not planned |

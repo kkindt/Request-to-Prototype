@@ -147,9 +147,46 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
   console errors and no sideways scroll, and a receiving lead's scorecard
   request returns 403. No changes were recorded on the live data.
 
+## 7. Figma file (22 Dec 2026)
+
+- **Prompt and context:** The planned Figma step, done after the build
+  instead of before it. Claude Code worked from the first build running
+  locally and its design tokens.
+- **Generated:** A [Figma file](https://www.figma.com/design/8GOepobMV5eqr7M3jXSQZW)
+  with variables, text styles, components, the Today board at 390 and 1280
+  wide, and the mark-short flow with prototype links. No app code changed.
+- **Corrected before handover:** Clipped text under the phone heading, a
+  missing border on the confirmation message, and a lost underline on
+  vendor names.
+- **Changed by hand:** Nothing yet. Kristopher's own design changes will be
+  logged here.
+- **Checked by:** Claude Code compared the Figma frames with screenshots of
+  the running app by eye. The prototype links have not been clicked through.
+
+## 8. Split shipments and an optional image (22 Dec 2026)
+
+- **Prompt and context:** Kristopher's design change, made by him in the
+  Figma file: a fourth reason for short deliveries, "Split shipments", and an
+  optional image on a short or damaged report. He asked for neither in
+  discovery; both came from reviewing the design.
+- **Generated:** Claude Code built both from his Figma dialog: the reason,
+  the image picker, `migrations/0003_event_photos.sql`, the API for saving
+  and reading an image, and the image in the delivery's history.
+- **Decided by Claude, not in the design:** The states the design doesn't
+  show (image chosen, change, remove, unreadable file). Images are shrunk in
+  the browser, and only the browser that added one can see it (see
+  `design-notes.md`).
+- **Corrected before handover:** Adding a reason would have changed the
+  generated seed data, which is already in the live database, so the seed
+  now keeps its original three. The image size limit first pulled the Zod
+  library into the page's code; moved it to its own file.
+- **Changed by hand:** The design, by Kristopher, in Figma. No code.
+- **Checked by:** `npm run check` and `npm run check:app`, which now runs the
+  flow with an image and confirms a second browser can't see it. Not yet
+  tried with a real phone camera.
+
 ## Not done yet
 
-- Figma screens (waiting on Kristopher's answer about Figma).
 - Kristopher's timed task: mark a delivery short with a reason on a phone in
   under 30 seconds. The scripted keyboard run is not a substitute.
 - A screen reader pass by a person.

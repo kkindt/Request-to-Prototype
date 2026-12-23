@@ -4,6 +4,7 @@ export const SHORT_REASONS = {
   vendor_short: 'Vendor shipped short',
   missing_on_truck: 'Missing from the truck',
   wrong_item: 'Wrong item sent',
+  split_shipment: 'Split shipments',
 } as const;
 
 export const DAMAGED_REASONS = {

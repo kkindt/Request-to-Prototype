@@ -5,16 +5,45 @@ Decisions made while building the prototype, and why. Discovery decisions
 
 > Fictional client, synthetic data. See the README.
 
-## Figma step: not done yet
+## Figma step: done after the first build
 
 The plan puts a short Figma file (Today board at phone and desktop width,
-the mark-short flow) before the build. It was skipped for this first build
-because Kristopher hasn't yet said whether he has a Figma account or how
-much design time he wants (an open question in the project brief). The
-screens were designed in code from the brief's layout rules instead:
-dock-first, one column on a phone, 44px targets, status as icon plus word,
-most urgent group first. The Playwright screenshots in `images/` stand in
-until there's a Figma file to compare against.
+the mark-short flow) before the build. The first build skipped it, because
+Figma access wasn't settled yet. The screens were designed in code from the
+brief's layout rules instead: dock-first, one column on a phone, 44px
+targets, status as icon plus word, most urgent group first.
+
+The [Figma file](https://www.figma.com/design/8GOepobMV5eqr7M3jXSQZW) was
+made on 22 Dec 2026. Claude Code drew it from the running first build, so it
+records the built screens. It is not the design they were built from. It has
+the board at both widths, the mark-short flow in five steps (with the
+missing-reason error), and components that use the app's color and spacing
+tokens. It's the starting point for design changes from here.
+
+Where it differs from the app:
+- Light theme only. The Figma plan allows one set of variable values.
+- Inter and Roboto Mono stand in for the device's system fonts, so some
+  lines wrap differently.
+
+## Images on short and damaged reports
+
+Kristopher added an optional image to the mark-short dialog in Figma. How it
+works:
+
+- The browser redraws the picture as a JPEG, at most 1280px on its long side
+  and about 300 KB. That also drops the file's metadata, such as where a
+  phone photo was taken.
+- It's saved in D1 in its own table, in the same batch as the event. D1 keeps
+  the prototype to one database. A real system would use file storage (R2).
+- **Only the browser that added an image can see it.** The live demo is public
+  and has no sign-in, so showing every upload to every visitor would let
+  anyone put any picture on the page. Each browser makes a random id and
+  sends it in an `X-Demo-Visitor` header. Switching role in the same browser
+  still shows the image, so the receiving lead to buyer handoff can be
+  demonstrated. Like the role header, this is not sign-in.
+
+"Split shipments" counts as short, like the other three reasons, so it lowers
+the vendor's in-full rate and not its on-time rate.
 
 ## The status rule lives in one file
 

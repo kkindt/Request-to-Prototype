@@ -8,7 +8,7 @@
  * minimal and obviously made up.
  */
 import { addDays, shortDate, zonedInstant, type IsoDate } from '../src/shared/dates.ts';
-import { DAMAGED_REASONS, DATE_CHANGE_REASONS, SHORT_REASONS } from '../src/shared/reasons.ts';
+import { DAMAGED_REASONS, DATE_CHANGE_REASONS, type ShortReason } from '../src/shared/reasons.ts';
 import type { DeliveryRecord, Warehouse } from '../src/shared/types.ts';
 
 export const SEED = 20261217;
@@ -71,6 +71,12 @@ export const VENDORS: VendorSeed[] = [
 ];
 
 /** mulberry32: a small, fast, repeatable random number generator. */
+/**
+ * The short reasons that existed when the seed was first applied. The deployed
+ * database already holds that seed, so reasons added later stay out of it.
+ */
+const SEED_SHORT_REASONS: ShortReason[] = ['vendor_short', 'missing_on_truck', 'wrong_item'];
+
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => {
@@ -157,7 +163,7 @@ export function generate(seed = SEED, today: IsoDate = DEMO_TODAY): SeedData {
       const line = lines[0];
       line.qtyReceived = Math.max(0, line.qtyExpected - 10 * (1 + Math.floor(random() * 2)));
       const later = new Date(new Date(d.arrivedAt as string).getTime() + 20 * 60_000).toISOString();
-      events.push({ at: later, actorRole: 'receiving', kind: 'short', reason: pick(Object.keys(SHORT_REASONS)), detail: null });
+      events.push({ at: later, actorRole: 'receiving', kind: 'short', reason: pick(SEED_SHORT_REASONS), detail: null });
     };
     const markDamaged = () => {
       d.damaged = true;

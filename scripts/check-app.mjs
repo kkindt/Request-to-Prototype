@@ -216,6 +216,71 @@ console.log('Keyboard: mark a delivery short');
   await p.context().close();
 }
 
+console.log('Split shipment with an image');
+{
+  const p = await page({ width: 390, height: 844, role: 'receiving' });
+  await p.goto(board);
+  await p.getByRole('heading', { level: 2, name: /^At risk/ }).waitFor();
+  const card = p.locator('section.group--at_risk .card').first();
+  const detailLink = await card.locator('.card__vendor a').getAttribute('href');
+  await card.getByRole('button', { name: /^Mark short or damaged/ }).click();
+  const dialog = p.getByRole('dialog');
+  const picker = dialog.locator('input[type=file]');
+  await picker.setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') });
+  await dialog.getByText("That file couldn't be read as an image.").waitFor();
+  pass('a file that is not an image gets a plain error');
+  // A large, noisy picture, so shrinking has real work to do.
+  const png = await p.evaluate(() => {
+    const c = document.createElement('canvas');
+    c.width = 3000;
+    c.height = 2000;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 6000; i++) {
+      g.fillStyle = `hsl(${(i * 47) % 360} 60% 50%)`;
+      g.fillRect((i * 733) % 3000, (i * 389) % 2000, 90, 60);
+    }
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await picker.setInputFiles({ name: 'dock.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await dialog.getByRole('button', { name: 'Remove image' }).waitFor();
+  await axe(p, 'mark short with an image');
+  await dialog.getByRole('button', { name: 'Remove image' }).click();
+  if (await dialog.locator('img').count()) fail('Remove image leaves the image in place');
+  else if ((await p.evaluate(() => document.activeElement?.textContent)) !== 'Add image') fail('focus is lost after Remove image');
+  else pass('Remove image works and focus moves to Add image');
+  await shot(p, 'dialog-short-phone');
+  await picker.setInputFiles({ name: 'dock.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+  await dialog.locator('img').waitFor();
+  await dialog.locator('img').scrollIntoViewIfNeeded();
+  await shot(p, 'dialog-image-phone');
+  await dialog.getByRole('radio', { name: 'Split shipments' }).check();
+  await dialog.getByRole('button', { name: 'Mark short' }).click();
+  await p.locator('.ui-toast').getByText(/Marked short/).waitFor();
+
+  // Same browser, now as a buyer: the image is in the history.
+  await p.evaluate(() => localStorage.setItem('rtp-role', 'buyer'));
+  await p.goto(`${BASE}/${detailLink}`);
+  await p.reload();
+  await p.getByText('Marked short: Split shipments').waitFor();
+  const img = p.getByRole('img', { name: 'Added with "Marked short"' });
+  await img.waitFor();
+  const size = await img.evaluate((el) => `${el.naturalWidth}x${el.naturalHeight}`);
+  if (size !== '1280x853') fail(`saved image is ${size}, expected 1280x853`);
+  else pass('a buyer in the same browser sees the image, shrunk to 1280x853');
+  await noSidewaysScroll(p, 'detail with an image');
+  await axe(p, 'detail with an image');
+  await shot(p, 'detail-image-phone');
+  await p.context().close();
+
+  // The init script sets the role; a new context is a different browser.
+  const q = await page({ role: 'buyer' });
+  await q.goto(`${BASE}/${detailLink}`);
+  await q.getByText('only the browser that added it can see it').waitFor();
+  if (await q.locator('.timeline img').count()) fail('another browser sees the image');
+  else pass('another browser is told there is an image but does not get it');
+  await q.context().close();
+}
+
 await browser.close();
 if (failures.length) {
   console.error(`\n${failures.length} check(s) failed.`);

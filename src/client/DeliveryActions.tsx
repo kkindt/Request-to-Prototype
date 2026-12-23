@@ -5,6 +5,7 @@ import type { EventBody } from '../shared/schemas.ts';
 import { addDays, shortDate } from '../shared/dates.ts';
 import type { DeliverySummary, Role } from '../shared/types.ts';
 import { ApiError, recordEvent } from './api.ts';
+import { PhotoField } from './PhotoField.tsx';
 import { Button } from './ui/components/Button/Button';
 import { Dialog } from './ui/components/Dialog/Dialog';
 import { RadioGroup } from './ui/components/RadioGroup/RadioGroup';
@@ -124,26 +125,30 @@ interface DialogProps {
   busy: ActionKind | null;
 }
 
-/** Mark short or damaged: one choice, one reason, an optional note. Built to take under 30 seconds. */
+/** Mark short or damaged: one choice, one reason, an optional note and image. Built to take under 30 seconds. */
 function ProblemDialog({ open, delivery, onClose, send, busy }: DialogProps) {
   const [kind, setKind] = useState<'short' | 'damaged'>(delivery.short ? 'damaged' : 'short');
   const [reason, setReason] = useState<string | undefined>();
   const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<string | undefined>();
+  const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reasons = kind === 'short' ? SHORT_REASONS : DAMAGED_REASONS;
   const firstReasonId = `problem-reason-${delivery.id}`;
 
   async function submit() {
+    if (preparing) return; // the image is still being read
     if (!reason) {
       setError('Choose a reason.');
       focusById(firstReasonId);
       return;
     }
-    const body = { kind, reason, note: note.trim() || undefined } as EventBody;
+    const body = { kind, reason, note: note.trim() || undefined, photo } as EventBody;
     const failed = await send(body, kind === 'short' ? 'Marked short' : 'Marked damaged');
     if (!failed) {
       setReason(undefined);
       setNote('');
+      setPhoto(undefined);
       setError(null);
     }
   }
@@ -162,7 +167,7 @@ function ProblemDialog({ open, delivery, onClose, send, busy }: DialogProps) {
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button variant="primary" loading={busy === kind} onClick={submit}>
+          <Button variant="primary" loading={busy === kind || preparing} onClick={submit}>
             {kind === 'short' ? 'Mark short' : 'Mark damaged'}
           </Button>
         </>
@@ -198,6 +203,7 @@ function ProblemDialog({ open, delivery, onClose, send, busy }: DialogProps) {
           required
         />
         <TextArea label="Note" optional rows={2} maxLength={280} value={note} onChange={(e) => setNote(e.target.value)} />
+        <PhotoField value={photo} onChange={setPhoto} busy={preparing} onBusyChange={setPreparing} />
       </form>
     </Dialog>
   );

@@ -35,6 +35,17 @@ export interface AppOptions {
  */
 export const ROLE_HEADER = 'X-Demo-Role';
 
+/**
+ * A random id each browser makes for itself. The demo is public and has no
+ * sign-in, so a photo is only sent back to the browser that added it.
+ * It keeps strangers' uploads off the page; it does not identify anyone.
+ */
+export const VISITOR_HEADER = 'X-Demo-Visitor';
+
+function visitorId(header: string | undefined): string | null {
+  return header && /^[0-9a-f-]{36}$/.test(header) ? header : null;
+}
+
 function summarize(item: db.BoardRow, now: Date, timeZone: string): DeliverySummary {
   const count = item.lines.length;
   const first = item.lines[0]?.item ?? 'No items';
@@ -83,7 +94,7 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
   });
 
   app.get('/deliveries/:id', async (c) => {
-    const found = await db.getDelivery(c.env.DB, c.req.param('id'), canViewVendorContact(c.get('role')));
+    const found = await db.getDelivery(c.env.DB, c.req.param('id'), canViewVendorContact(c.get('role')), visitorId(c.req.header(VISITOR_HEADER)));
     if (!found) return c.json({ error: 'No delivery with that id.' }, 404);
     const body: DeliveryDetail = {
       ...summarize(found, c.get('clock')(found.warehouse.timeZone), found.warehouse.timeZone),
@@ -92,6 +103,15 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
       events: found.events,
     };
     return c.json(body);
+  });
+
+  app.get('/deliveries/:id/photos/:eventId{[0-9]+}', async (c) => {
+    const visitor = visitorId(c.req.header(VISITOR_HEADER));
+    const photo = visitor && (await db.getPhoto(c.env.DB, c.req.param('id'), Number(c.req.param('eventId')), visitor));
+    // Same answer whether there is no photo or it belongs to another browser.
+    if (!photo) return c.json({ error: 'No photo to show.' }, 404);
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(photo);
   });
 
   app.post('/deliveries/:id/events', async (c) => {
@@ -110,6 +130,10 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
       return c.json({ error: decision.mode === 'explain' ? decision.reason : 'Not allowed for this role.' }, 403);
     }
 
+    const jpeg = 'photo' in parsed.data ? parsed.data.photo : undefined;
+    const visitor = visitorId(c.req.header(VISITOR_HEADER));
+    if (jpeg && !visitor) return c.json({ error: 'The photo could not be linked to this browser. Reload and try again.' }, 400);
+
     const id = c.req.param('id');
     const current = await db.getDeliveryRecord(c.env.DB, id);
     if (!current) return c.json({ error: 'No delivery with that id.' }, 404);
@@ -119,7 +143,7 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
     const plan = planEvent(current, parsed.data, c.get('clock')(warehouse.timeZone).toISOString());
     if (!plan.ok) return c.json({ error: plan.error }, 409);
 
-    await db.saveEvents(c.env.DB, id, plan.next, plan.events, c.get('role'), plan.fillReceived);
+    await db.saveEvents(c.env.DB, id, plan.next, plan.events, c.get('role'), plan.fillReceived, jpeg && visitor ? { jpeg, visitorId: visitor } : null);
     return c.json({ ok: true, kinds: plan.events.map((e) => e.kind) }, 201);
   });
 
