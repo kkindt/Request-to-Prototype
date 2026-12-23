@@ -6,7 +6,7 @@
 > prototype: discovery first, then design, then a build done with Claude Code,
 > with an honest log of what the AI generated and what was changed.
 
-**Live demo:** _link coming once it's deployed on Cloudflare._
+**Live demo:** [request-to-prototype.kristopher-kindt.workers.dev](https://request-to-prototype.kristopher-kindt.workers.dev)
 
 ![The Today board on a phone: deliveries grouped as Late, At risk, On track and Arrived, each with a reason and a one-tap action.](docs/images/board-phone-light.png)
 
@@ -124,7 +124,7 @@ Checked as listed, not a claim of full WCAG conformance:
   dark themes, no sideways scroll at 390px, 44px targets on the Today board,
   empty, loading and error states, and the mark-short flow by keyboard.
 - Still to do: a timed mark-short task on a real phone (target under 30
-  seconds), a screen reader pass, and the live deploy check.
+  seconds) and a screen reader pass.
 
 ## What it is not
 

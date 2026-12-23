@@ -135,12 +135,23 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
 - **Checked by:** `npm run check` and `npm run check:app`. Not yet heard with
   a screen reader.
 
+## 6. Deploy (22 Dec 2026)
+
+- **What happened:** Kristopher connected the repo to Cloudflare, and merging
+  to `main` deployed it to https://request-to-prototype.kristopher-kindt.workers.dev.
+- **Corrected on the way:** Cloudflare's branch builds failed until
+  `wrangler.jsonc` had a `previews` block. Claude Code added it.
+- **Changed by hand:** No code.
+- **Checked by:** Claude Code opened the live board (desktop and phone) and
+  scorecard: the seeded deliveries load, axe finds nothing, there are no
+  console errors and no sideways scroll, and a receiving lead's scorecard
+  request returns 403. No changes were recorded on the live data.
+
 ## Not done yet
 
 - Figma screens (waiting on Kristopher's answer about Figma).
 - Kristopher's timed task: mark a delivery short with a reason on a phone in
   under 30 seconds. The scripted keyboard run is not a substitute.
 - A screen reader pass by a person.
-- Deploy and the live-check (Kristopher adds the repo to Cloudflare).
 - Kristopher's own review, and the "Changed by hand" entries that come
   from it.
