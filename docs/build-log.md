@@ -147,9 +147,25 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
   console errors and no sideways scroll, and a receiving lead's scorecard
   request returns 403. No changes were recorded on the live data.
 
+## 7. Figma file (22 Dec 2026)
+
+- **Prompt and context:** The planned Figma step, done after the build
+  instead of before it. Claude Code worked from the first build running
+  locally and its design tokens.
+- **Generated:** A [Figma file](https://www.figma.com/design/8GOepobMV5eqr7M3jXSQZW)
+  with variables, text styles, components, the Today board at 390 and 1280
+  wide, and the mark-short flow with prototype links. No app code changed.
+- **Corrected before handover:** Clipped text under the phone heading, a
+  missing border on the confirmation message, and a lost underline on
+  vendor names.
+- **Changed by hand:** Nothing yet. Kristopher's own design changes will be
+  logged here.
+- **Checked by:** Claude Code compared the Figma frames with screenshots of
+  the running app by eye. The prototype links have not been clicked through.
+
 ## Not done yet
 
-- Figma screens (waiting on Kristopher's answer about Figma).
+- Kristopher's review of the Figma file.
 - Kristopher's timed task: mark a delivery short with a reason on a phone in
   under 30 seconds. The scripted keyboard run is not a substitute.
 - A screen reader pass by a person.

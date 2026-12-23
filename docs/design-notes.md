@@ -5,16 +5,25 @@ Decisions made while building the prototype, and why. Discovery decisions
 
 > Fictional client, synthetic data. See the README.
 
-## Figma step: not done yet
+## Figma step: done after the first build
 
 The plan puts a short Figma file (Today board at phone and desktop width,
-the mark-short flow) before the build. It was skipped for this first build
-because Kristopher hasn't yet said whether he has a Figma account or how
-much design time he wants (an open question in the project brief). The
-screens were designed in code from the brief's layout rules instead:
-dock-first, one column on a phone, 44px targets, status as icon plus word,
-most urgent group first. The Playwright screenshots in `images/` stand in
-until there's a Figma file to compare against.
+the mark-short flow) before the build. The first build skipped it, because
+Figma access wasn't settled yet. The screens were designed in code from the
+brief's layout rules instead: dock-first, one column on a phone, 44px
+targets, status as icon plus word, most urgent group first.
+
+The [Figma file](https://www.figma.com/design/8GOepobMV5eqr7M3jXSQZW) was
+made on 22 Dec 2026. Claude Code drew it from the running first build, so it
+records the built screens. It is not the design they were built from. It has
+the board at both widths, the mark-short flow in five steps (with the
+missing-reason error), and components that use the app's color and spacing
+tokens. It's the starting point for design changes from here.
+
+Where it differs from the app:
+- Light theme only. The Figma plan allows one set of variable values.
+- Inter and Roboto Mono stand in for the device's system fonts, so some
+  lines wrap differently.
 
 ## The status rule lives in one file
 

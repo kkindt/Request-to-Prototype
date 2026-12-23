@@ -58,6 +58,11 @@ today, and why.**
   what each person can do and what data they get, not just which buttons
   show.
 
+The Today board and the mark-short flow are also in a
+[Figma file](https://www.figma.com/design/8GOepobMV5eqr7M3jXSQZW). It was
+drawn from the working app after the first build, not before it, as a place
+to try design changes.
+
 | Scorecard | Delivery detail |
 |---|---|
 | ![Vendor scorecard in dark theme: three summary rates and a sortable table of vendors.](docs/images/scorecard-desktop-dark.png) | ![Delivery detail: facts, items table and history timeline.](docs/images/detail-desktop-light.png) |
