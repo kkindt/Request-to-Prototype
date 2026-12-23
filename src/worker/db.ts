@@ -1,6 +1,6 @@
 import { addDays, zonedInstant, type IsoDate } from '../shared/dates.ts';
 import type { ScoredDelivery } from '../shared/scorecard.ts';
-import type { DeliveryEvent, DeliveryLine, DeliveryRecord, Role, Vendor, Warehouse } from '../shared/types.ts';
+import type { DeliveryEvent, DeliveryLine, DeliveryRecord, PhotoResponse, Role, Vendor, Warehouse } from '../shared/types.ts';
 import type { EventRow } from './events.ts';
 
 /**
@@ -136,7 +136,7 @@ export async function getDeliveryRecord(db: D1Database, id: string): Promise<Del
   return row ? toRecord(row) : null;
 }
 
-export async function getDelivery(db: D1Database, id: string, withContact: boolean) {
+export async function getDelivery(db: D1Database, id: string, withContact: boolean, visitorId: string | null) {
   const record = await getDeliveryRecord(db, id);
   if (!record) return null;
   const [vendor, warehouse, lines, events] = await db.batch([
@@ -149,9 +149,12 @@ export async function getDelivery(db: D1Database, id: string, withContact: boole
       .bind(id),
     db
       .prepare(
-        'SELECT id, at, actor_role AS actorRole, kind, reason, detail FROM delivery_events WHERE delivery_id = ? ORDER BY at, id',
+        `SELECT e.id, e.at, e.actor_role AS actorRole, e.kind, e.reason, e.detail,
+           CASE WHEN p.event_id IS NULL THEN NULL WHEN p.visitor_id = ? THEN 'visible' ELSE 'hidden' END AS photo
+         FROM delivery_events e LEFT JOIN event_photos p ON p.event_id = e.id
+         WHERE e.delivery_id = ? ORDER BY e.at, e.id`,
       )
-      .bind(id),
+      .bind(visitorId, id),
   ]);
   return {
     record,
@@ -162,7 +165,18 @@ export async function getDelivery(db: D1Database, id: string, withContact: boole
   };
 }
 
-/** Writes the events and the updated projection together, in one batch. */
+/** The photo on one event, only for the browser that added it. */
+export async function getPhoto(db: D1Database, deliveryId: string, eventId: number, visitorId: string): Promise<PhotoResponse | null> {
+  return db
+    .prepare(
+      `SELECT p.jpeg_base64 AS jpeg FROM event_photos p JOIN delivery_events e ON e.id = p.event_id
+       WHERE p.event_id = ? AND e.delivery_id = ? AND p.visitor_id = ?`,
+    )
+    .bind(eventId, deliveryId, visitorId)
+    .first<PhotoResponse>();
+}
+
+/** Writes the events, the photo if there is one, and the updated projection together, in one batch. */
 export async function saveEvents(
   db: D1Database,
   id: string,
@@ -170,6 +184,7 @@ export async function saveEvents(
   events: EventRow[],
   role: Role,
   fillReceived: boolean,
+  photo: { jpeg: string; visitorId: string } | null,
 ): Promise<void> {
   const statements = [
     db
@@ -192,6 +207,14 @@ export async function saveEvents(
         .bind(id, e.at, role, e.kind, e.reason, e.detail),
     ),
   ];
+  if (photo) {
+    // Straight after the inserts, so this is the id of the last event: the short or damaged one.
+    statements.push(
+      db
+        .prepare('INSERT INTO event_photos (event_id, visitor_id, jpeg_base64) VALUES (last_insert_rowid(), ?, ?)')
+        .bind(photo.visitorId, photo.jpeg),
+    );
+  }
   if (fillReceived) {
     // A clean arrival means everything on the order came in.
     statements.push(

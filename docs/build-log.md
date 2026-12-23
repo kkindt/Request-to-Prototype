@@ -163,9 +163,30 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
 - **Checked by:** Claude Code compared the Figma frames with screenshots of
   the running app by eye. The prototype links have not been clicked through.
 
+## 8. Split shipments and an optional image (22 Dec 2026)
+
+- **Prompt and context:** Kristopher's design change, made by him in the
+  Figma file: a fourth reason for short deliveries, "Split shipments", and an
+  optional image on a short or damaged report. He asked for neither in
+  discovery; both came from reviewing the design.
+- **Generated:** Claude Code built both from his Figma dialog: the reason,
+  the image picker, `migrations/0003_event_photos.sql`, the API for saving
+  and reading an image, and the image in the delivery's history.
+- **Decided by Claude, not in the design:** The states the design doesn't
+  show (image chosen, change, remove, unreadable file). Images are shrunk in
+  the browser, and only the browser that added one can see it (see
+  `design-notes.md`).
+- **Corrected before handover:** Adding a reason would have changed the
+  generated seed data, which is already in the live database, so the seed
+  now keeps its original three. The image size limit first pulled the Zod
+  library into the page's code; moved it to its own file.
+- **Changed by hand:** The design, by Kristopher, in Figma. No code.
+- **Checked by:** `npm run check` and `npm run check:app`, which now runs the
+  flow with an image and confirms a second browser can't see it. Not yet
+  tried with a real phone camera.
+
 ## Not done yet
 
-- Kristopher's review of the Figma file.
 - Kristopher's timed task: mark a delivery short with a reason on a phone in
   under 30 seconds. The scripted keyboard run is not a substitute.
 - A screen reader pass by a person.

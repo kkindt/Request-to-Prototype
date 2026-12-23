@@ -25,6 +25,26 @@ Where it differs from the app:
 - Inter and Roboto Mono stand in for the device's system fonts, so some
   lines wrap differently.
 
+## Images on short and damaged reports
+
+Kristopher added an optional image to the mark-short dialog in Figma. How it
+works:
+
+- The browser redraws the picture as a JPEG, at most 1280px on its long side
+  and about 300 KB. That also drops the file's metadata, such as where a
+  phone photo was taken.
+- It's saved in D1 in its own table, in the same batch as the event. D1 keeps
+  the prototype to one database. A real system would use file storage (R2).
+- **Only the browser that added an image can see it.** The live demo is public
+  and has no sign-in, so showing every upload to every visitor would let
+  anyone put any picture on the page. Each browser makes a random id and
+  sends it in an `X-Demo-Visitor` header. Switching role in the same browser
+  still shows the image, so the receiving lead to buyer handoff can be
+  demonstrated. Like the role header, this is not sign-in.
+
+"Split shipments" counts as short, like the other three reasons, so it lowers
+the vendor's in-full rate and not its on-time rate.
+
 ## The status rule lives in one file
 
 `src/shared/status.ts` holds the rule agreed in discovery: vendors confirm 2

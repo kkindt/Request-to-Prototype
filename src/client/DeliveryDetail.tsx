@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { shortDate, shortDateTime } from '../shared/dates.ts';
 import { reasonLabel } from '../shared/reasons.ts';
 import { confirmBy } from '../shared/status.ts';
-import type { DeliveryDetail as Detail, DeliveryEvent, DeliveryLine, Role } from '../shared/types.ts';
+import type { DeliveryDetail as Detail, DeliveryEvent, DeliveryLine, PhotoResponse, Role } from '../shared/types.ts';
 import { ROLE_LABELS } from '../shared/types.ts';
 import { ApiError, getJson, recordEvent } from './api.ts';
 import { DeliveryActions } from './DeliveryActions.tsx';
 import { Loading } from './Loading.tsx';
 import { href, useLoad } from './hooks.ts';
+import { photoSrc } from './photo.ts';
 import { DeliveryStatus } from './statusUi.tsx';
 import { Alert } from './ui/components/Alert/Alert';
 import { Button } from './ui/components/Button/Button';
@@ -127,6 +128,10 @@ export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
                   {e.reason && <>: {reasonLabel(e.reason)}</>}
                 </p>
                 {e.detail && <p className="timeline__detail">{e.detail}</p>}
+                {e.photo === 'visible' && <EventPhoto deliveryId={d.id} eventId={e.id} role={role} what={EVENT_TEXT[e.kind]} />}
+                {e.photo === 'hidden' && (
+                  <p className="timeline__detail muted">Image added. In this demo, only the browser that added it can see it.</p>
+                )}
                 <p className="timeline__when">
                   <time dateTime={e.at}>{shortDateTime(e.at, tz)}</time> · {e.actorRole === 'system' ? 'Purchasing system' : ROLE_LABELS[e.actorRole]}
                 </p>
@@ -138,6 +143,15 @@ export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
       </div>
     </>
   );
+}
+
+function EventPhoto({ deliveryId, eventId, role, what }: { deliveryId: string; eventId: number; role: Role; what: string }) {
+  const photo = useLoad(
+    () => getJson<PhotoResponse>(`/deliveries/${encodeURIComponent(deliveryId)}/photos/${eventId}`, role),
+    `${deliveryId}|${eventId}`,
+  );
+  if (photo.data) return <img className="photo" src={photoSrc(photo.data.jpeg)} alt={`Added with "${what}"`} />;
+  return <p className="timeline__detail muted">{photo.state === 'error' ? "The image didn't load." : 'Loading image…'}</p>;
 }
 
 function NoteForm({ id, role, onDone }: { id: string; role: Role; onDone: () => Promise<void> }) {

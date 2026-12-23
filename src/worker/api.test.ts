@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Role } from '../shared/types.ts';
-import { createApp, ROLE_HEADER } from './app.ts';
+import { createApp, ROLE_HEADER, VISITOR_HEADER } from './app.ts';
 import { TestD1 } from './test/d1.ts';
 
 // 7:00 AM in Chicago on the demo date.
@@ -11,7 +11,7 @@ let d1: TestD1;
 let env: { DB: D1Database; DEMO_TODAY: string };
 
 beforeEach(() => {
-  d1 = new TestD1(['0001_init.sql', '0002_seed.sql']);
+  d1 = new TestD1(['0001_init.sql', '0002_seed.sql', '0003_event_photos.sql']);
   env = { DB: d1.asD1(), DEMO_TODAY: '2026-12-17' };
 });
 
@@ -171,6 +171,59 @@ describe('POST /api/deliveries/:id/events, by role', () => {
     expect(d1.log.some((sql) => sql.includes('DROP TABLE') || sql.includes(id))).toBe(false);
     const detail = (await (await call(`/deliveries/${id}`, 'manager')).json()) as { events: { detail: string | null }[] };
     expect(detail.events.at(-1)?.detail).toBe(sneaky);
+  });
+});
+
+describe('photos on short and damaged', () => {
+  const mine = '11111111-1111-4111-8111-111111111111';
+  const other = '22222222-2222-4222-8222-222222222222';
+  const jpeg = '/9j/4AAQSkZJRg==';
+  const send = (id: string, body: object, visitor?: string, role: Role = 'receiving') =>
+    call(`/deliveries/${id}/events`, role, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(visitor ? { [VISITOR_HEADER]: visitor } : {}) },
+      body: JSON.stringify(body),
+    });
+  type History = { events: { id: number; kind: string; photo: string | null }[] };
+  const history = async (id: string, visitor?: string) =>
+    ((await (await call(`/deliveries/${id}`, 'buyer', { headers: visitor ? { [VISITOR_HEADER]: visitor } : {} })).json()) as History).events;
+
+  for (const body of [{ kind: 'short', reason: 'split_shipment', photo: jpeg }, { kind: 'damaged', reason: 'packaging', photo: jpeg }]) {
+    it(`saves a photo on ${body.kind} and only gives it back to the browser that added it`, async () => {
+      const id = await openDeliveryId();
+      expect((await send(id, body, mine)).status).toBe(201);
+
+      // Marking an open delivery writes two events. The photo belongs to the second.
+      expect((await history(id, mine)).slice(-2).map((e) => [e.kind, e.photo])).toEqual([['arrived', null], [body.kind, 'visible']]);
+      expect((await history(id, other)).at(-1)?.photo).toBe('hidden');
+      expect((await history(id)).at(-1)?.photo).toBe('hidden');
+
+      const eventId = (await history(id, mine)).at(-1)?.id;
+      const get = (visitor?: string, delivery = id) =>
+        call(`/deliveries/${delivery}/photos/${eventId}`, 'buyer', { headers: visitor ? { [VISITOR_HEADER]: visitor } : {} });
+      expect(await (await get(mine)).json()).toEqual({ jpeg });
+      expect((await get(other)).status).toBe(404);
+      expect((await get()).status).toBe(404);
+      expect((await get(mine, 'D-1001')).status).toBe(404);
+    });
+  }
+
+  it('leaves photo empty when none was added', async () => {
+    const id = await openDeliveryId();
+    expect((await send(id, { kind: 'short', reason: 'split_shipment' }, mine)).status).toBe(201);
+    expect((await history(id, mine)).at(-1)?.photo).toBeNull();
+  });
+
+  it('refuses photos that are not a JPEG, are too large, or are on another kind of event', async () => {
+    const id = await openDeliveryId();
+    const short = { kind: 'short', reason: 'vendor_short' };
+    expect((await send(id, { ...short, photo: 'PHN2Zz48L3N2Zz4=' }, mine)).status).toBe(400);
+    expect((await send(id, { ...short, photo: '/9j/<script>' }, mine)).status).toBe(400);
+    expect((await send(id, { ...short, photo: `/9j/${'A'.repeat(400_000)}` }, mine)).status).toBe(400);
+    expect((await send(id, { kind: 'arrived', photo: jpeg }, mine)).status).toBe(400);
+    expect((await send(id, { ...short, photo: jpeg })).status).toBe(400);
+    expect((await send(id, { ...short, photo: jpeg }, mine, 'buyer')).status).toBe(403);
+    expect((await history(id, mine)).some((e) => e.photo !== null || e.kind === 'short')).toBe(false);
   });
 });
 

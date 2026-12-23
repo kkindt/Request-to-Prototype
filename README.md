@@ -47,7 +47,7 @@ today, and why.**
   plain words ("Not confirmed 2 days before expected date"), and the rule
   for each group is printed under its heading.
 - **Quick actions** at the dock: mark arrived in one tap; mark short or
-  damaged with one reason from a short list. Buyers record confirmations,
+  damaged with one reason from a short list and an optional image. Buyers record confirmations,
   change expected dates with a reason, and flag deliveries at risk.
 - **Delivery detail** with items, dates and a full history: every change
   records who (role) and when.
@@ -120,11 +120,11 @@ My own hand changes will be logged in the same file as I review the build.
 Checked as listed, not a claim of full WCAG conformance:
 
 - `tsc -b`, oxlint (with jsx-a11y rules) and the production build are clean.
-- 76 tests: the status rule across time zones and a daylight-saving date,
+- 80 tests: the status rule across time zones and a daylight-saving date,
   the weighted scorecard, CSV formula-injection guard, the event rules, and
   every API write with every role (allowed is 201, forbidden is 403 and
-  writes nothing, bad bodies are 400, and request values never reach SQL
-  text).
+  writes nothing, bad bodies are 400, request values never reach SQL text,
+  and an image goes back only to the browser that added it).
 - Browser checks with Playwright and axe-core: every screen in light and
   dark themes, no sideways scroll at 390px, 44px targets on the Today board,
   empty, loading and error states, and the mark-short flow by keyboard.
@@ -136,6 +136,8 @@ Checked as listed, not a claim of full WCAG conformance:
 - **The role switcher is not security.** The role travels in a request
   header that anyone could change. It stands in for sign-in so the
   permission model can be shown.
+- **Images you add are only shown to your own browser.** The demo is public
+  and has no sign-in, so uploads aren't shown to other visitors.
 - **The demo date is fixed** at Thu 17 Dec 2026 so the data never goes stale.
 - Not a production system, and not connected to any real purchasing system.
 

@@ -10,10 +10,29 @@ export class ApiError extends Error {
   }
 }
 
+let visitor: string | null = null;
+
+/** This browser's random id, so it can see the photos it adds. See VISITOR_HEADER in the Worker. */
+function visitorId(): string {
+  if (visitor) return visitor;
+  try {
+    visitor = localStorage.getItem('rtp-visitor');
+    if (!visitor) {
+      visitor = crypto.randomUUID();
+      localStorage.setItem('rtp-visitor', visitor);
+    }
+  } catch {
+    // Storage blocked: photos stay visible until the page is reloaded.
+    visitor ??= crypto.randomUUID();
+  }
+  return visitor;
+}
+
 /** Every call carries the demo role. The Worker checks it again on every write. */
 async function request(path: string, role: Role, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('X-Demo-Role', role);
+  headers.set('X-Demo-Visitor', visitorId());
   let res: Response;
   try {
     res = await fetch(`/api${path}`, { ...init, headers });
