@@ -60,7 +60,7 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
 - **Corrected before handover:**
   - Added `original_expected_date`, so on time is measured against the
     first promised date, not a moved one (a vendor could otherwise stay "on
-    time" by calling ahead). Flagged for Kristopher to confirm.
+    time" by calling ahead). Kristopher confirmed this rule on 23 Dec 2026.
   - The seed builds its SQL from strings. Kept, because the input is the
     script's own constants and the output is a reviewed migration, never a
     request. Said so in a comment.

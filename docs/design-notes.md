@@ -35,9 +35,9 @@ When a buyer changes the expected date, the board uses the new date (that's
 when the dock should expect the truck), but the scorecard still measures on
 time against `original_expected_date`. Otherwise a vendor could stay "on
 time" by calling ahead every time. The date change records the reason,
-which feeds the "why deliveries were late" table. **For Kristopher to
-confirm:** this is the usual way to measure vendor on-time performance, but
-it is my call, not something agreed in discovery.
+which feeds the "why deliveries were late" table. Claude proposed this
+during the build; Kristopher confirmed it on 23 Dec 2026, because the revised
+date and its reason show why a delivery was delayed.
 
 ## Three rates, never averaged
 
