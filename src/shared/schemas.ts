@@ -15,11 +15,14 @@ const photo = z
   .max(MAX_PHOTO_BASE64, 'That photo is too large.')
   .regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/, 'Send the photo as a JPEG.');
 
+/** Why a delivery came late, from the same list as date changes. Always optional: the dock may not know. */
+const lateReason = z.enum(keys(DATE_CHANGE_REASONS));
+
 /** Request bodies for POST /api/deliveries/:id/events. One shape per kind. */
 export const eventBodySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('arrived') }).strict(),
-  z.object({ kind: z.literal('short'), reason: z.enum(keys(SHORT_REASONS)), note: note.optional(), photo: photo.optional() }).strict(),
-  z.object({ kind: z.literal('damaged'), reason: z.enum(keys(DAMAGED_REASONS)), note: note.optional(), photo: photo.optional() }).strict(),
+  z.object({ kind: z.literal('arrived'), lateReason: lateReason.optional() }).strict(),
+  z.object({ kind: z.literal('short'), reason: z.enum(keys(SHORT_REASONS)), lateReason: lateReason.optional(), note: note.optional(), photo: photo.optional() }).strict(),
+  z.object({ kind: z.literal('damaged'), reason: z.enum(keys(DAMAGED_REASONS)), lateReason: lateReason.optional(), note: note.optional(), photo: photo.optional() }).strict(),
   z.object({ kind: z.literal('confirmed') }).strict(),
   z
     .object({
@@ -35,6 +38,9 @@ export const eventBodySchema = z.discriminatedUnion('kind', [
 ]);
 
 export type EventBody = z.infer<typeof eventBodySchema>;
+
+/** Body for POST /api/deliveries/:id/undo: the `undo` id the API gave for the last change. */
+export const undoBodySchema = z.object({ eventId: z.number().int().positive() }).strict();
 
 export const boardQuerySchema = z.object({
   warehouse: z.string().min(1).max(40),

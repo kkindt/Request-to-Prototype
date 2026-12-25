@@ -7,11 +7,18 @@ export interface ToastMessage {
   id: number;
   tone: Tone;
   message: string;
+  action?: ToastAction;
+}
+
+/** One button in the toast, such as Undo. Offer the same action somewhere that doesn't time out. */
+export interface ToastAction {
+  label: ReactNode;
+  onClick: () => void;
 }
 
 interface ToastContextValue {
-  /** Shows a toast. Errors stay until dismissed; others leave after `duration` ms. */
-  show: (message: string, options?: { tone?: Tone }) => void;
+  /** Shows a toast. Errors stay until dismissed; others leave after `duration` ms, or twice that with an action. */
+  show: (message: string, options?: { tone?: Tone; action?: ToastAction }) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -38,7 +45,7 @@ export function ToastProvider({ children, duration = 6000 }: { children: ReactNo
   const show = useCallback<ToastContextValue['show']>(
     (message, options = {}) => {
       const id = nextId.current++;
-      setToasts((current) => [...current, { id, message, tone: options.tone ?? 'success' }]);
+      setToasts((current) => [...current, { id, message, tone: options.tone ?? 'success', action: options.action }]);
     },
     [],
   );
@@ -100,9 +107,9 @@ function Toast({
 
   useEffect(() => {
     if (sticky || paused) return;
-    const timer = window.setTimeout(() => onDismiss(toast.id), duration);
+    const timer = window.setTimeout(() => onDismiss(toast.id), toast.action ? duration * 2 : duration);
     return () => window.clearTimeout(timer);
-  }, [sticky, paused, duration, onDismiss, toast.id]);
+  }, [sticky, paused, duration, onDismiss, toast.id, toast.action]);
 
   return (
     <li className={`ui-toast ui-toast--${toast.tone}`}>
@@ -111,6 +118,18 @@ function Toast({
         <span className="visually-hidden">{toneLabels[toast.tone]}:</span>{' '}
         {toast.message}
       </p>
+      {toast.action && (
+        <button
+          type="button"
+          className="ui-toast__action"
+          onClick={() => {
+            toast.action?.onClick();
+            onDismiss(toast.id);
+          }}
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button type="button" className="ui-toast__dismiss" onClick={() => onDismiss(toast.id)}>
         <CloseIcon size={18} />
         <span className="visually-hidden">Dismiss notification</span>

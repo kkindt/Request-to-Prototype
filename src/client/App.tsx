@@ -80,8 +80,8 @@ export function App() {
           </div>
         </div>
         <p className="demo-note">
-          <strong>Demo.</strong> Northfield Provisions, its people and all data are invented for a portfolio project. The role
-          switcher stands in for sign-in and is not security.
+          <strong>Demo.</strong> Northfield Provisions and all data are invented. Changes you make reset every night. The role switcher
+          stands in for sign-in and is not security.
         </p>
       </header>
 

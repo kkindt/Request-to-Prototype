@@ -45,6 +45,45 @@ works:
 "Split shipments" counts as short, like the other three reasons, so it lowers
 the vendor's in-full rate and not its on-time rate.
 
+## Typed text is private, and the demo resets every night
+
+The live demo is public and has no sign-in, so two things follow:
+
+- **Text a visitor types is only sent back to their own browser**, by the same
+  rule as images. Other visitors see that text was added, not what it says.
+  Typed text is in its own column (`note`). `detail` holds only text the app
+  or the seed wrote, which everyone sees. The changes themselves (arrived,
+  short, a new date) are shared.
+- **Every night at 09:00 UTC, everything visitors recorded is deleted.** A
+  Cron Trigger rebuilds only the deliveries that were touched, from the seed
+  events in the log. It takes four statements however busy the day was,
+  because the free plan limits a scheduled run to 10 ms of CPU time. It only
+  runs when `DEMO_TODAY` is set, so a real deployment would never clear data.
+
+## Undo
+
+Marking arrived is one tap, so a mis-tap needs a way back. Undo is in the
+confirmation message and, with no time limit, in the delivery's history.
+
+- Nothing is erased. The original event stays, marked "(undone)", and the undo
+  is an event of its own. The delivery is then rebuilt from the events that
+  still count.
+- Only the last change can be undone, because undoing an older one could
+  contradict what came after it. Notes don't count as changes.
+- Only the browser that made the change can undo it, and only in a role that
+  could make it.
+- "Mark short" on a truck not yet marked arrived records two events in one
+  tap, so undo takes back both.
+
+## Late deliveries ask why
+
+"No reason logged" was the most common late reason in the seed data, and the
+app would have led to the same gap: a reason was only recorded if a buyer
+changed the date first. Now marking a late delivery arrived, short or damaged
+asks why, using the same list as date changes. It is optional, because the
+dock may not know. If the buyer and the dock both gave a reason, the later
+one counts. Deliveries that aren't late are still one tap.
+
 ## The status rule lives in one file
 
 `src/shared/status.ts` holds the rule agreed in discovery: vendors confirm 2
@@ -97,6 +136,7 @@ Reads stay simple and the history is complete.
 |---|---|---|---|
 | Mark arrived, short, damaged | Yes | No | No |
 | Record confirmation, change date, flag, remove flag | No | Yes | No |
+| Undo the last change | Own actions | Own actions | No |
 | Add a note | Yes | Yes | Yes |
 | Vendor scorecard and CSV | Hidden | Yes | Yes |
 | Vendor contact details | Left out of the data | Yes | Yes |

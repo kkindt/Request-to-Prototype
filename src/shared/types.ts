@@ -40,6 +40,7 @@ export const EVENT_KINDS = [
   'flagged',
   'unflagged',
   'note',
+  'undone',
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 
@@ -49,7 +50,16 @@ export interface DeliveryEvent {
   actorRole: Role | 'system';
   kind: EventKind;
   reason: string | null;
+  /** True when this browser recorded it. */
+  mine: boolean;
+  /** Text written by the app or the demo data. Everyone sees it. */
   detail: string | null;
+  /** Text a visitor typed. Null for every browser but the one that typed it. */
+  note: string | null;
+  /** True when there is a note, but another browser typed it. */
+  noteHidden: boolean;
+  /** Id of the 'undone' event that took this one back, if any. */
+  undoneBy: number | null;
   /** 'hidden' means there is a photo, but another browser added it (see docs/design-notes.md). */
   photo: 'visible' | 'hidden' | null;
 }
@@ -85,12 +95,24 @@ export interface StatusResult {
 export interface DeliverySummary extends DeliveryRecord, StatusResult {
   vendor: Vendor;
   itemsSummary: string;
+  /** What the buyer heard, while the delivery is flagged. Null if another browser typed it. */
+  flagNote: string | null;
 }
 
 export interface DeliveryDetail extends DeliverySummary {
   warehouse: Warehouse;
   lines: DeliveryLine[];
   events: DeliveryEvent[];
+  today: IsoDate;
+  /** The event this browser and role can undo now, if any. */
+  undo: number | null;
+}
+
+/** The answer to a recorded event. `undo` is the id to send to take it back; null when it can't be undone. */
+export interface RecordResponse {
+  ok: true;
+  kinds: EventKind[];
+  undo: number | null;
 }
 
 export interface BoardResponse {

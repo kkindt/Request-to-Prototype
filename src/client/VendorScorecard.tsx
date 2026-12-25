@@ -167,7 +167,7 @@ export function VendorScorecard({ role }: { role: Role }) {
                   getRowId={(r) => r.reason}
                 />
               )}
-              <p className="muted small">"No reason logged" means the delivery came late without a buyer recording a date change first.</p>
+              <p className="muted small">"No reason logged" means the delivery came late and neither the buyer nor the dock recorded why.</p>
             </section>
           </div>
         </>

@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Role } from '../shared/types.ts';
+import type { BoardResponse, DeliveryDetail, RecordResponse, Role, ScorecardResponse } from '../shared/types.ts';
+import { generate } from '../../scripts/seed-data.ts';
 import { createApp, ROLE_HEADER, VISITOR_HEADER } from './app.ts';
+import { resetDemo } from './db.ts';
 import { TestD1 } from './test/d1.ts';
 
 // 7:00 AM in Chicago on the demo date.
@@ -11,7 +13,7 @@ let d1: TestD1;
 let env: { DB: D1Database; DEMO_TODAY: string };
 
 beforeEach(() => {
-  d1 = new TestD1(['0001_init.sql', '0002_seed.sql', '0003_event_photos.sql']);
+  d1 = new TestD1(['0001_init.sql', '0002_seed.sql', '0003_event_photos.sql', '0004_demo_reset_and_undo.sql']);
   env = { DB: d1.asD1(), DEMO_TODAY: '2026-12-17' };
 });
 
@@ -165,12 +167,17 @@ describe('POST /api/deliveries/:id/events, by role', () => {
   it('never puts request values into SQL text', async () => {
     const id = await openDeliveryId();
     const sneaky = "x'); DROP TABLE deliveries; --";
-    await post(id, 'manager', { kind: 'note', note: sneaky });
+    const visitor = { [VISITOR_HEADER]: '11111111-1111-4111-8111-111111111111' };
+    await call(`/deliveries/${id}/events`, 'manager', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...visitor },
+      body: JSON.stringify({ kind: 'note', note: sneaky }),
+    });
     await call(`/deliveries?warehouse=${encodeURIComponent(sneaky)}`, 'manager');
     await call(`/deliveries/${encodeURIComponent(sneaky)}`, 'manager');
     expect(d1.log.some((sql) => sql.includes('DROP TABLE') || sql.includes(id))).toBe(false);
-    const detail = (await (await call(`/deliveries/${id}`, 'manager')).json()) as { events: { detail: string | null }[] };
-    expect(detail.events.at(-1)?.detail).toBe(sneaky);
+    const detail = (await (await call(`/deliveries/${id}`, 'manager', { headers: visitor })).json()) as DeliveryDetail;
+    expect(detail.events.at(-1)?.note).toBe(sneaky);
   });
 });
 
@@ -266,5 +273,180 @@ describe('demo clock', () => {
     const lateApp = createApp({ clock: () => new Date('2027-01-05T02:00:00Z') });
     const res = await lateApp.request('/api/deliveries?warehouse=wh-alder', { headers: { [ROLE_HEADER]: 'buyer' } }, env);
     expect(((await res.json()) as { date: string }).date).toBe('2026-12-17');
+  });
+});
+
+const ME = '11111111-1111-4111-8111-111111111111';
+const STRANGER = '22222222-2222-4222-8222-222222222222';
+const as = (visitor: string) => ({ [VISITOR_HEADER]: visitor });
+async function record(id: string, role: Role, body: object, visitor = ME) {
+  const res = await call(`/deliveries/${id}/events`, role, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...as(visitor) },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, body: (await res.json()) as RecordResponse };
+}
+const undo = (id: string, role: Role, eventId: unknown, visitor = ME) =>
+  call(`/deliveries/${id}/undo`, role, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...as(visitor) },
+    body: JSON.stringify({ eventId }),
+  });
+const detailOf = async (id: string, visitor = ME, role: Role = 'receiving') =>
+  (await (await call(`/deliveries/${id}`, role, { headers: as(visitor) })).json()) as DeliveryDetail;
+const boardOf = async (visitor = ME) =>
+  (await (await call('/deliveries?warehouse=wh-alder', 'buyer', { headers: as(visitor) })).json()) as BoardResponse;
+const lateId = async () => (await boardOf()).deliveries.find((d) => d.status === 'late')!.id;
+/** Everything stored about deliveries, to compare before and after. */
+const stored = () => ({
+  deliveries: d1.db.prepare('SELECT * FROM deliveries ORDER BY id').all(),
+  lines: d1.db.prepare('SELECT * FROM delivery_lines ORDER BY delivery_id, line_no').all(),
+  events: d1.db.prepare('SELECT * FROM delivery_events ORDER BY id').all(),
+  photos: d1.db.prepare('SELECT * FROM event_photos').all(),
+});
+
+describe('typed text stays with the browser that typed it', () => {
+  const secret = 'typed by a visitor';
+  const cases: [Role, object][] = [
+    ['receiving', { kind: 'short', reason: 'vendor_short', note: secret }],
+    ['buyer', { kind: 'date_changed', newDate: '2026-12-19', reason: 'other', note: secret }],
+    ['buyer', { kind: 'flagged', note: secret }],
+    ['manager', { kind: 'note', note: secret }],
+  ];
+  for (const [role, body] of cases) {
+    it(`${(body as { kind: string }).kind}`, async () => {
+      const id = await openDeliveryId();
+      expect((await record(id, role, body)).status).toBe(201);
+      expect((await detailOf(id)).events.at(-1)).toMatchObject({ note: secret, noteHidden: false });
+      expect((await detailOf(id, STRANGER)).events.at(-1)).toMatchObject({ note: null, noteHidden: true });
+      const noHeader = await (await call(`/deliveries/${id}`, 'buyer')).text();
+      const others = JSON.stringify([await detailOf(id, STRANGER), await boardOf(STRANGER)]) + noHeader;
+      expect(others).not.toContain(secret);
+    });
+  }
+
+  it('shows the reason for a flag on the board: seeded for everyone, typed only to its author', async () => {
+    const seeded = (await boardOf(STRANGER)).deliveries.find((d) => d.flagged);
+    expect(seeded?.flagNote).toMatch(/truck left late/);
+    const id = await openDeliveryId();
+    await record(id, 'buyer', { kind: 'flagged', note: secret });
+    const note = async (visitor: string) => (await boardOf(visitor)).deliveries.find((d) => d.id === id)?.flagNote;
+    expect(await note(ME)).toBe(secret);
+    expect(await note(STRANGER)).toBeNull();
+    await record(id, 'buyer', { kind: 'unflagged' });
+    expect(await note(ME)).toBeNull();
+  });
+});
+
+describe('late reasons from the dock', () => {
+  const late = async (reason: string) => {
+    const card = (await (await call('/scorecard', 'manager')).json()) as ScorecardResponse;
+    return card.overall.lateReasons.find((r) => r.reason === reason)?.count ?? 0;
+  };
+  it('counts on the scorecard, and stops counting when undone', async () => {
+    const id = await lateId();
+    const [weather, none] = [await late('Weather'), await late('No reason logged')];
+    const saved = await record(id, 'receiving', { kind: 'arrived', lateReason: 'weather' });
+    expect([await late('Weather'), await late('No reason logged')]).toEqual([weather + 1, none - 1]);
+    await undo(id, 'receiving', saved.body.undo);
+    expect([await late('Weather'), await late('No reason logged')]).toEqual([weather, none]);
+  });
+  it('is refused with 409 when the delivery is not late, and 400 when made up', async () => {
+    const onTime = (await boardOf()).deliveries.find((d) => d.status === 'on_track')!.id;
+    expect((await record(onTime, 'receiving', { kind: 'arrived', lateReason: 'weather' })).status).toBe(409);
+    expect((await record(await lateId(), 'receiving', { kind: 'arrived', lateReason: 'aliens' })).status).toBe(400);
+  });
+});
+
+describe('POST /api/deliveries/:id/undo', () => {
+  const cases: [Role, object][] = [
+    ['receiving', { kind: 'arrived' }],
+    ['receiving', { kind: 'short', reason: 'vendor_short' }],
+    ['receiving', { kind: 'damaged', reason: 'packaging' }],
+    ['buyer', { kind: 'confirmed' }],
+    ['buyer', { kind: 'date_changed', newDate: '2026-12-19', reason: 'other' }],
+    ['buyer', { kind: 'flagged', note: 'x' }],
+  ];
+  for (const [role, body] of cases) {
+    it(`puts the delivery back after ${(body as { kind: string }).kind} and keeps both in the history`, async () => {
+      const id = await openDeliveryId();
+      const before = stored();
+      const saved = await record(id, role, body);
+      expect((await detailOf(id, ME, role)).undo).toBe(saved.body.undo);
+      expect((await undo(id, role, saved.body.undo)).status).toBe(201);
+      const after = stored();
+      expect(after.deliveries).toEqual(before.deliveries);
+      expect(after.lines).toEqual(before.lines);
+      const added = after.events.slice(before.events.length);
+      expect(added.map((e) => e.kind)).toEqual([...saved.body.kinds, 'undone']);
+      expect(added.slice(0, -1).every((e) => e.undone_by === added.at(-1)?.id)).toBe(true);
+      expect((await detailOf(id, ME, role)).undo).toBeNull();
+    });
+  }
+
+  it('keeps an earlier change when a later one is undone', async () => {
+    const id = await openDeliveryId();
+    await record(id, 'buyer', { kind: 'date_changed', newDate: '2026-12-18', reason: 'other' });
+    const second = await record(id, 'buyer', { kind: 'date_changed', newDate: '2026-12-21', reason: 'other' });
+    await undo(id, 'buyer', second.body.undo);
+    expect((await detailOf(id)).expectedDate).toBe('2026-12-18');
+  });
+
+  it('refuses another browser, another role, an older change, a repeat and a bad body', async () => {
+    const id = await openDeliveryId();
+    const first = (await record(id, 'buyer', { kind: 'confirmed' })).body.undo;
+    const saved = (await record(id, 'receiving', { kind: 'arrived' })).body.undo;
+    expect((await undo(id, 'receiving', saved, STRANGER)).status).toBe(409);
+    expect((await undo(id, 'buyer', saved)).status).toBe(409);
+    expect((await undo(id, 'buyer', first)).status).toBe(409);
+    expect((await undo(id, 'receiving', 'x')).status).toBe(400);
+    expect((await undo('D-0', 'receiving', saved)).status).toBe(404);
+    expect((await undo(id, 'receiving', saved)).status).toBe(201);
+    expect((await undo(id, 'receiving', saved)).status).toBe(409);
+  });
+});
+
+describe('nightly reset', () => {
+  it('puts every table back to the seed after a busy day', async () => {
+    const before = stored();
+    const board = (await boardOf()).deliveries.filter((d) => d.status !== 'arrived').map((d) => d.id);
+    for (const [i, id] of board.entries()) {
+      await record(id, 'buyer', { kind: 'date_changed', newDate: '2026-12-20', reason: 'other', note: 'x' });
+      if (i % 2) await record(id, 'buyer', { kind: 'flagged', note: 'x' });
+      const saved = await record(id, 'receiving', { kind: 'short', reason: 'wrong_item', photo: '/9j/4AAQSkZJRg==' });
+      if (i % 3 === 0) await undo(id, 'receiving', saved.body.undo);
+      await record(id, 'receiving', { kind: 'arrived' });
+    }
+    expect(stored()).not.toEqual(before);
+    await resetDemo(env.DB);
+    expect(stored()).toEqual(before);
+  });
+});
+
+describe('migration 0004', () => {
+  it('marks exactly the seed events, and its new dates rebuild every seeded delivery', () => {
+    const { deliveries } = generate();
+    const seeded = deliveries.reduce((n, d) => n + d.events.length, 0);
+    expect(d1.db.prepare('SELECT COUNT(*) AS n, SUM(is_seed) AS s FROM delivery_events').get()).toEqual({ n: seeded, s: seeded });
+    const wrong = d1.db
+      .prepare(
+        `SELECT d.id FROM delivery_events e JOIN deliveries d ON d.id = e.delivery_id
+         WHERE e.kind = 'date_changed' AND e.new_date IS NOT d.expected_date`,
+      )
+      .all();
+    expect(wrong).toEqual([]);
+  });
+
+  it('moves text typed before it out of public view and keeps the dates', () => {
+    const old = new TestD1(['0001_init.sql', '0002_seed.sql', '0003_event_photos.sql']);
+    const add = old.db.prepare("INSERT INTO delivery_events (delivery_id, at, actor_role, kind, detail) VALUES ('D-1001', '2026-12-17T13:00:00.000Z', 'buyer', ?, ?)");
+    add.run('note', 'typed');
+    add.run('date_changed', 'Thu 17 Dec → Sat 2 Jan. typed. twice');
+    old.apply('0004_demo_reset_and_undo.sql');
+    expect(old.db.prepare('SELECT detail, note, new_date FROM delivery_events WHERE is_seed = 0 ORDER BY id').all()).toEqual([
+      { detail: null, note: 'typed', new_date: null },
+      { detail: 'Thu 17 Dec → Sat 2 Jan', note: 'typed. twice', new_date: '2027-01-02' },
+    ]);
   });
 });

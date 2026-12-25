@@ -14,8 +14,8 @@ const allow = (): Decision => ({ allowed: true });
 const hide = (): Decision => ({ allowed: false, mode: 'hide' });
 const explain = (reason: string): Decision => ({ allowed: false, mode: 'explain', reason });
 
-/** Event kinds a person can record. 'created' only comes from the system. */
-export type ActionKind = Exclude<EventKind, 'created'>;
+/** Event kinds a person can record directly. 'created' comes from the system, 'undone' from taking one of these back. */
+export type ActionKind = Exclude<EventKind, 'created' | 'undone'>;
 
 const DOCK = 'Receiving leads record this at the dock.';
 const BUYER = 'Buyers record this when a vendor calls.';

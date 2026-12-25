@@ -182,8 +182,33 @@ handover (by Claude), changed by hand (by Kristopher), checked by.
   library into the page's code; moved it to its own file.
 - **Changed by hand:** The design, by Kristopher, in Figma. No code.
 - **Checked by:** `npm run check` and `npm run check:app`, which now runs the
-  flow with an image and confirms a second browser can't see it. Not yet
-  tried with a real phone camera.
+  flow with an image and confirms a second browser can't see it. On his
+  phone, Kristopher found that Add image opens the gallery, not the camera.
+
+## 9. Fixing the demo's weak spots (25 Dec 2026)
+
+- **Prompt and context:** Kristopher asked for a review of the live site.
+  Claude Code listed 16 ideas, and Kristopher chose to start with the ones
+  that made the demo hard to trust.
+- **Generated:** A nightly reset to the seed data; typed text shown only to
+  the browser that wrote it; the buyer's reason on at-risk cards; a reason
+  list when a late delivery arrives; undo, in the confirmation message and in
+  the history; and no expected dates in the past.
+  `migrations/0004_demo_reset_and_undo.sql` holds the database changes.
+- **Decided by Claude:** The late reason is optional, so an unknown reason
+  never blocks a truck. Only the last change can be undone, and only by the
+  browser that made it. The details are in `design-notes.md`.
+- **Changed in the Project 2 library copy:** `Toast` takes one optional action
+  button, and a message with a button stays twice as long.
+- **Corrected before handover:** Undo from another page lost keyboard focus;
+  a browser check caught it. Reading the code also showed that a reload
+  finishing after the person had switched warehouse could leave the old
+  board on screen. Undo would have made that likely, so it is fixed too.
+- **Changed by hand:** No code.
+- **Checked by:** `npm run check` (104 tests) and `npm run check:app`, which now
+  covers late arrivals, undo and private text. The scheduled job was run
+  locally against changed data and put it back to the 981 seed events. It has
+  not yet run on Cloudflare.
 
 ## Not done yet
 
