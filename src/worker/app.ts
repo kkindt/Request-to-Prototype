@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { demoNow, localDate } from '../shared/dates.ts';
 import { canRecord, canViewScorecard, canViewVendorContact, isRole } from '../shared/permissions.ts';
-import { boardQuerySchema, eventBodySchema, scorecardQuerySchema } from '../shared/schemas.ts';
+import { boardQuerySchema, eventBodySchema, scorecardQuerySchema, undoBodySchema } from '../shared/schemas.ts';
 import { buildScorecard, windowStart } from '../shared/scorecard.ts';
 import { deriveStatus, STATUS_ORDER } from '../shared/status.ts';
 import type {
@@ -9,12 +9,13 @@ import type {
   DeliveryDetail,
   DeliverySummary,
   MetaResponse,
+  RecordResponse,
   Role,
   ScorecardResponse,
 } from '../shared/types.ts';
 import { scorecardCsv } from './csv.ts';
 import * as db from './db.ts';
-import { planEvent } from './events.ts';
+import { lastUndoable, planEvent } from './events.ts';
 
 export interface AppEnv {
   DB: D1Database;
@@ -37,8 +38,8 @@ export const ROLE_HEADER = 'X-Demo-Role';
 
 /**
  * A random id each browser makes for itself. The demo is public and has no
- * sign-in, so a photo is only sent back to the browser that added it.
- * It keeps strangers' uploads off the page; it does not identify anyone.
+ * sign-in, so a photo or typed text is only sent back to the browser that
+ * added it. It keeps strangers' words and uploads off the page; it does not identify anyone.
  */
 export const VISITOR_HEADER = 'X-Demo-Visitor';
 
@@ -53,6 +54,7 @@ function summarize(item: db.BoardRow, now: Date, timeZone: string): DeliverySumm
     ...item.record,
     ...deriveStatus(item.record, now, timeZone),
     vendor: item.vendor,
+    flagNote: item.flagNote,
     itemsSummary: count > 1 ? `${first} and ${count - 1} more` : first,
   };
 }
@@ -85,7 +87,7 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
     const now = c.get('clock')(warehouse.timeZone);
     const today = localDate(now, warehouse.timeZone);
     const date = query.data.date ?? today;
-    const rows = await db.listBoard(c.env.DB, warehouse, date, canViewVendorContact(c.get('role')));
+    const rows = await db.listBoard(c.env.DB, warehouse, date, canViewVendorContact(c.get('role')), visitorId(c.req.header(VISITOR_HEADER)));
     const deliveries = rows
       .map((row) => summarize(row, now, warehouse.timeZone))
       .sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
@@ -96,11 +98,14 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
   app.get('/deliveries/:id', async (c) => {
     const found = await db.getDelivery(c.env.DB, c.req.param('id'), canViewVendorContact(c.get('role')), visitorId(c.req.header(VISITOR_HEADER)));
     if (!found) return c.json({ error: 'No delivery with that id.' }, 404);
+    const now = c.get('clock')(found.warehouse.timeZone);
     const body: DeliveryDetail = {
-      ...summarize(found, c.get('clock')(found.warehouse.timeZone), found.warehouse.timeZone),
+      ...summarize(found, now, found.warehouse.timeZone),
       warehouse: found.warehouse,
       lines: found.lines,
       events: found.events,
+      today: localDate(now, found.warehouse.timeZone),
+      undo: lastUndoable(found.events, c.get('role'))?.through ?? null,
     };
     return c.json(body);
   });
@@ -140,11 +145,33 @@ export function createApp({ clock = () => new Date() }: AppOptions = {}) {
     const warehouse = await db.getWarehouse(c.env.DB, current.warehouseId);
     if (!warehouse) return c.json({ error: 'No warehouse for this delivery.' }, 500);
 
-    const plan = planEvent(current, parsed.data, c.get('clock')(warehouse.timeZone).toISOString());
+    const now = c.get('clock')(warehouse.timeZone);
+    const plan = planEvent(current, parsed.data, now.toISOString(), localDate(now, warehouse.timeZone));
     if (!plan.ok) return c.json({ error: plan.error }, 409);
 
-    await db.saveEvents(c.env.DB, id, plan.next, plan.events, c.get('role'), plan.fillReceived, jpeg && visitor ? { jpeg, visitorId: visitor } : null);
-    return c.json({ ok: true, kinds: plan.events.map((e) => e.kind) }, 201);
+    const last = await db.saveEvents(c.env.DB, id, plan.next, plan.events, c.get('role'), plan.fillReceived, visitor, jpeg ?? null);
+    const body: RecordResponse = {
+      ok: true,
+      kinds: plan.events.map((e) => e.kind),
+      undo: visitor && parsed.data.kind !== 'note' ? last : null,
+    };
+    return c.json(body, 201);
+  });
+
+  app.post('/deliveries/:id/undo', async (c) => {
+    const parsed = undoBodySchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: 'Say which change to undo.', issues: parsed.error.issues }, 400);
+    const visitor = visitorId(c.req.header(VISITOR_HEADER));
+    const found = await db.getDelivery(c.env.DB, c.req.param('id'), false, visitor);
+    if (!found) return c.json({ error: 'No delivery with that id.' }, 404);
+
+    // Checks the role and the browser again, and that nothing was recorded since.
+    const range = lastUndoable(found.events, c.get('role'));
+    if (!visitor || !range || range.through !== parsed.data.eventId) {
+      return c.json({ error: "That can't be undone any more. Something else was recorded, or your role changed." }, 409);
+    }
+    await db.saveUndo(c.env.DB, found.record.id, range, c.get('clock')(found.warehouse.timeZone).toISOString(), c.get('role'), visitor);
+    return c.json({ ok: true }, 201);
   });
 
   async function scorecard(env: AppEnv, role: Role, weeks: number): Promise<ScorecardResponse> {

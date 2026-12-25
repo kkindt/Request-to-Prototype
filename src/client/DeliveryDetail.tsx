@@ -4,8 +4,9 @@ import { reasonLabel } from '../shared/reasons.ts';
 import { confirmBy } from '../shared/status.ts';
 import type { DeliveryDetail as Detail, DeliveryEvent, DeliveryLine, PhotoResponse, Role } from '../shared/types.ts';
 import { ROLE_LABELS } from '../shared/types.ts';
+import { PRIVATE_TEXT_HINT } from './privacy.ts';
 import { ApiError, getJson, recordEvent } from './api.ts';
-import { DeliveryActions } from './DeliveryActions.tsx';
+import { DeliveryActions, useUndo } from './DeliveryActions.tsx';
 import { Loading } from './Loading.tsx';
 import { href, useLoad } from './hooks.ts';
 import { photoSrc } from './photo.ts';
@@ -27,6 +28,7 @@ const EVENT_TEXT: Record<DeliveryEvent['kind'], string> = {
   flagged: 'Flagged at risk',
   unflagged: 'Flag removed',
   note: 'Note',
+  undone: 'Undid',
 };
 
 const lineColumns: Column<DeliveryLine>[] = [
@@ -38,6 +40,8 @@ const lineColumns: Column<DeliveryLine>[] = [
 export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
   const detail = useLoad(() => getJson<Detail>(`/deliveries/${encodeURIComponent(id)}`, role), `${role}|${id}`);
   const heading = useRef<HTMLHeadingElement>(null);
+  const undo = useUndo(role);
+  const [undoing, setUndoing] = useState(false);
   const d = detail.data;
 
   useEffect(() => {
@@ -110,7 +114,7 @@ export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
               {d.vendor.contact && <>, {d.vendor.contact}</>}
             </dd>
           </dl>
-          <DeliveryActions delivery={d} role={role} onDone={detail.reload} focusTargetId={`detail-${d.id}`} />
+          <DeliveryActions delivery={d} role={role} today={d.today} onDone={detail.reload} focusTargetId={`detail-${d.id}`} />
         </section>
 
         <section className="panel" aria-labelledby="items-h">
@@ -125,9 +129,15 @@ export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
               <li key={e.id} className={`timeline__item timeline__item--${e.kind}`}>
                 <p className="timeline__what">
                   <strong>{EVENT_TEXT[e.kind]}</strong>
-                  {e.reason && <>: {reasonLabel(e.reason)}</>}
+                  {e.kind === 'undone' && <>: {undoneBy(d.events, e.id)}</>}
+                  {e.reason && (e.kind === 'arrived' ? <>. Late because: {reasonLabel(e.reason)}</> : <>: {reasonLabel(e.reason)}</>)}
+                  {e.undoneBy !== null && <span className="muted"> (undone)</span>}
                 </p>
                 {e.detail && <p className="timeline__detail">{e.detail}</p>}
+                {e.note && <p className="timeline__detail">{e.note}</p>}
+                {e.noteHidden && (
+                  <p className="timeline__detail muted">Text added. In this demo, only the browser that wrote it can see it.</p>
+                )}
                 {e.photo === 'visible' && <EventPhoto deliveryId={d.id} eventId={e.id} role={role} what={EVENT_TEXT[e.kind]} />}
                 {e.photo === 'hidden' && (
                   <p className="timeline__detail muted">Image added. In this demo, only the browser that added it can see it.</p>
@@ -138,11 +148,33 @@ export function DeliveryDetail({ id, role }: { id: string; role: Role }) {
               </li>
             ))}
           </ol>
+          {d.undo !== null && (
+            <div className="undo-last">
+              <Button
+                loading={undoing}
+                onClick={async () => {
+                  setUndoing(true);
+                  await undo(d, d.undo as number, `detail-${d.id}`);
+                  setUndoing(false);
+                }}
+              >
+                Undo last change
+              </Button>
+            </div>
+          )}
           <NoteForm id={d.id} role={role} onDone={detail.reload} />
         </section>
       </div>
     </>
   );
+}
+
+/** What an undo took back, such as "Marked arrived, Marked short". */
+function undoneBy(events: DeliveryEvent[], id: number): string {
+  return events
+    .filter((e) => e.undoneBy === id)
+    .map((e) => EVENT_TEXT[e.kind])
+    .join(', ');
 }
 
 function EventPhoto({ deliveryId, eventId, role, what }: { deliveryId: string; eventId: number; role: Role; what: string }) {
@@ -191,7 +223,7 @@ function NoteForm({ id, role, onDone }: { id: string; role: Role; onDone: () => 
       <TextArea
         id={fieldId}
         label="Add a note"
-        hint="Everyone on the order can see it. Up to 280 characters."
+        hint={`${PRIVATE_TEXT_HINT} Up to 280 characters.`}
         rows={2}
         maxLength={280}
         value={note}

@@ -25,6 +25,9 @@
     // "today" (see docs/design-notes.md, demo clock).
     "DEMO_TODAY": "2026-12-17"
   },
+  // Every night at 09:00 UTC (3 or 4 AM in Chicago) the demo data goes back
+  // to the seed. See resetDemo in src/worker/db.ts.
+  "triggers": { "crons": ["0 9 * * *"] },
   // Branch builds run `wrangler preview`, which stops without this block and
   // doesn't inherit bindings. To give previews data, create a separate D1
   // database for them and bind it here as "DB" with its database_id.

@@ -1,4 +1,4 @@
-import type { Role } from '../shared/types.ts';
+import type { RecordResponse, Role } from '../shared/types.ts';
 import type { EventBody } from '../shared/schemas.ts';
 
 export class ApiError extends Error {
@@ -12,7 +12,7 @@ export class ApiError extends Error {
 
 let visitor: string | null = null;
 
-/** This browser's random id, so it can see the photos it adds. See VISITOR_HEADER in the Worker. */
+/** This browser's random id, so it can see the photos and notes it adds and undo its own changes. See VISITOR_HEADER in the Worker. */
 function visitorId(): string {
   if (visitor) return visitor;
   try {
@@ -22,7 +22,7 @@ function visitorId(): string {
       localStorage.setItem('rtp-visitor', visitor);
     }
   } catch {
-    // Storage blocked: photos stay visible until the page is reloaded.
+    // Storage blocked: photos and notes stay visible until the page is reloaded.
     visitor ??= crypto.randomUUID();
   }
   return visitor;
@@ -56,11 +56,21 @@ export async function getJson<T>(path: string, role: Role): Promise<T> {
   return (await request(path, role)).json() as Promise<T>;
 }
 
-export async function recordEvent(id: string, role: Role, body: EventBody): Promise<void> {
-  await request(`/deliveries/${encodeURIComponent(id)}/events`, role, {
+export async function recordEvent(id: string, role: Role, body: EventBody): Promise<RecordResponse> {
+  const res = await request(`/deliveries/${encodeURIComponent(id)}/events`, role, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+  });
+  return res.json() as Promise<RecordResponse>;
+}
+
+/** Takes back the last change on a delivery. `eventId` is the `undo` id the API gave for it. */
+export async function undoEvent(id: string, role: Role, eventId: number): Promise<void> {
+  await request(`/deliveries/${encodeURIComponent(id)}/undo`, role, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ eventId }),
   });
 }
 

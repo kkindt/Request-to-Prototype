@@ -12,7 +12,7 @@ interface Props {
   onBusyChange: (busy: boolean) => void;
 }
 
-/** One optional image. On a phone, the picker offers the camera as well as saved photos. */
+/** One optional image. The phone decides what the picker offers: on Kristopher's it opens saved photos, not the camera. */
 export function PhotoField({ value, onChange, busy, onBusyChange }: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);

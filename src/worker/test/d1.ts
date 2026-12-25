@@ -26,8 +26,9 @@ class Statement {
   }
   allSync<T>() {
     const stmt = this.db.prepare(this.sql);
-    const results = /^\s*(SELECT|WITH)/i.test(this.sql) ? (stmt.all(...this.values) as T[]) : (stmt.run(...this.values), [] as T[]);
-    return { results };
+    if (/^\s*(SELECT|WITH)/i.test(this.sql)) return { results: stmt.all(...this.values) as T[], meta: { last_row_id: 0 } };
+    const { lastInsertRowid } = stmt.run(...this.values);
+    return { results: [] as T[], meta: { last_row_id: Number(lastInsertRowid) } };
   }
   async first<T>() {
     return (this.db.prepare(this.sql).get(...this.values) as T | undefined) ?? null;
@@ -39,7 +40,11 @@ export class TestD1 {
   readonly log: string[] = [];
 
   constructor(migrations: string[]) {
-    for (const file of migrations) this.db.exec(readFileSync(new URL(`../../../migrations/${file}`, import.meta.url), 'utf8'));
+    for (const file of migrations) this.apply(file);
+  }
+
+  apply(migration: string) {
+    this.db.exec(readFileSync(new URL(`../../../migrations/${migration}`, import.meta.url), 'utf8'));
   }
 
   prepare(sql: string) {

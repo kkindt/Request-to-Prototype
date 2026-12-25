@@ -46,8 +46,9 @@ today, and why.**
   Arrived, most urgent first. Each delivery says why it's in its group in
   plain words ("Not confirmed 2 days before expected date"), and the rule
   for each group is printed under its heading.
-- **Quick actions** at the dock: mark arrived in one tap; mark short or
-  damaged with one reason from a short list and an optional image. Buyers record confirmations,
+- **Quick actions** at the dock: mark arrived in one tap, with undo; mark
+  short or damaged with one reason from a short list and an optional image; say
+  why a late delivery was late. Buyers record confirmations,
   change expected dates with a reason, and flag deliveries at risk.
 - **Delivery detail** with items, dates and a full history: every change
   records who (role) and when.
@@ -120,14 +121,15 @@ My own hand changes will be logged in the same file as I review the build.
 Checked as listed, not a claim of full WCAG conformance:
 
 - `tsc -b`, oxlint (with jsx-a11y rules) and the production build are clean.
-- 80 tests: the status rule across time zones and a daylight-saving date,
+- 104 tests: the status rule across time zones and a daylight-saving date,
   the weighted scorecard, CSV formula-injection guard, the event rules, and
   every API write with every role (allowed is 201, forbidden is 403 and
   writes nothing, bad bodies are 400, request values never reach SQL text,
-  and an image goes back only to the browser that added it).
+  typed text and images go back only to the browser that added them, and undo
+  and the nightly reset put every table back).
 - Browser checks with Playwright and axe-core: every screen in light and
   dark themes, no sideways scroll at 390px, 44px targets on the Today board,
-  empty, loading and error states, and the mark-short flow by keyboard.
+  empty, loading and error states, the mark-short flow by keyboard, and undo.
 - Still to do: a timed mark-short task on a real phone (target under 30
   seconds) and a screen reader pass.
 
@@ -136,8 +138,8 @@ Checked as listed, not a claim of full WCAG conformance:
 - **The role switcher is not security.** The role travels in a request
   header that anyone could change. It stands in for sign-in so the
   permission model can be shown.
-- **Images you add are only shown to your own browser.** The demo is public
-  and has no sign-in, so uploads aren't shown to other visitors.
+- **What you type or upload is only shown to your own browser.** The demo is
+  public and has no sign-in. Other changes are shared, and reset every night.
 - **The demo date is fixed** at Thu 17 Dec 2026 so the data never goes stale.
 - Not a production system, and not connected to any real purchasing system.
 

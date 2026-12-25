@@ -32,6 +32,7 @@ async function page({ width = 1280, height = 900, theme = 'light', role = 'recei
     [theme, role],
   );
   const p = await context.newPage();
+  p.setDefaultTimeout(10_000);
   p.on('pageerror', (err) => fail(`page error: ${err.message}`));
   p.on('console', (m) => {
     if (m.type() === 'error' && !m.text().includes('Failed to load resource')) fail(`console error: ${m.text()}`);
@@ -146,6 +147,8 @@ console.log('Permissions in the UI');
   const n = await p.locator('.groups button').count();
   if (n) fail(`manager sees ${n} action buttons on the board`);
   else pass('manager sees no actions on the board');
+  await p.locator('.card__note', { hasText: 'truck left late' }).waitFor();
+  pass("the board shows the buyer's reason for a flag");
   await p.context().close();
 }
 
@@ -278,6 +281,75 @@ console.log('Split shipment with an image');
   await q.getByText('only the browser that added it can see it').waitFor();
   if (await q.locator('.timeline img').count()) fail('another browser sees the image');
   else pass('another browser is told there is an image but does not get it');
+  await q.context().close();
+}
+
+console.log('Late arrival, undo and private text');
+{
+  const p = await page({ width: 390, height: 844, role: 'receiving' });
+  await p.goto(board);
+  const late = p.locator('section.group--late');
+  await late.locator('.card').first().waitFor();
+  const vendor = await late.locator('.card__vendor a').first().innerText();
+  const lateCount = await late.locator('.card').count();
+  await late.getByRole('button', { name: /^Mark arrived/ }).first().click();
+  const dialog = p.getByRole('dialog');
+  await dialog.getByRole('group', { name: /Why was it late/ }).waitFor();
+  await axe(p, 'late arrival dialog');
+  await shot(p, 'dialog-late-phone');
+  await dialog.getByRole('radio', { name: 'Carrier delay' }).check();
+  await dialog.getByRole('button', { name: 'Mark arrived' }).click();
+  const undo = p.locator('.ui-toast').getByRole('button', { name: /^Undo/ });
+  await undo.waitFor();
+  await p.waitForFunction((n) => document.querySelectorAll('section.group--late .card').length === n - 1, lateCount);
+  await axe(p, 'toast with Undo');
+  const box = await undo.boundingBox();
+  if (box.height < 44 || box.width < 44) fail(`Undo is ${box.width}x${box.height}, under 44px`);
+  else pass('Undo is at least 44px');
+  await p.screenshot({ path: 'screenshots/toast-undo-phone.png' });
+
+  // Undo from another page: the page showing now is the one that must refresh.
+  await p.locator('section.group--arrived .card', { hasText: vendor }).locator('.card__vendor a').first().click();
+  await p.getByText('Late because: Carrier delay').waitFor();
+  await undo.focus();
+  await p.keyboard.press('Enter');
+  await p.getByText('Undid: Marked arrived').waitFor();
+  pass('Undo in the message works from the keyboard and refreshes the page showing');
+  await p.waitForFunction(() => document.activeElement?.tagName === 'H1', null, { timeout: 3000 }).catch(() => {});
+  if ((await p.evaluate(() => document.activeElement?.tagName)) !== 'H1') fail('focus is lost after Undo');
+  else pass('focus moves to the delivery name after Undo');
+
+  // The history offers it too, with no time limit.
+  await p.getByRole('button', { name: /^Mark arrived/ }).click();
+  await p.getByRole('dialog').getByRole('button', { name: 'Mark arrived' }).click();
+  await p.reload();
+  await p.getByRole('button', { name: 'Undo last change' }).click();
+  await p.locator('.detail-status', { hasText: 'Late' }).waitFor();
+  if (await p.getByRole('button', { name: 'Undo last change' }).count()) fail('Undo is still offered after undoing');
+  else pass('Undo last change works in the history after a reload');
+
+  await p.getByRole('textbox', { name: /Add a note/ }).fill('Only I can read this');
+  await p.getByRole('button', { name: 'Add note' }).click();
+  await p.locator('.timeline').getByText('Only I can read this').waitFor();
+  await axe(p, 'history with undone changes');
+  await noSidewaysScroll(p, 'history with undone changes');
+  await shot(p, 'detail-undone-phone');
+  const url = p.url();
+  await p.context().close();
+
+  const q = await page({ role: 'buyer' });
+  await q.goto(url);
+  await q.getByText('only the browser that wrote it can see it').waitFor();
+  if (await q.getByText('Only I can read this').count()) fail('another browser sees typed text');
+  else pass('another browser is told there is text but does not get it');
+  await q.getByRole('button', { name: 'Change date' }).click();
+  const field = q.getByRole('dialog').getByLabel('New expected date');
+  if ((await field.inputValue()) < (await field.getAttribute('min'))) fail('the suggested date is in the past');
+  await field.fill('2026-12-01');
+  await q.getByRole('dialog').getByRole('radio', { name: 'Weather' }).check();
+  await q.getByRole('dialog').getByRole('button', { name: 'Change date' }).click();
+  await q.getByText('That date has passed. Pick today or later.').waitFor();
+  pass('a date in the past is refused');
   await q.context().close();
 }
 

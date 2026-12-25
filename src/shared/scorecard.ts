@@ -5,7 +5,7 @@ import type { DeliveryRecord, RateCell, ScorecardResponse, Vendor, VendorScore }
 
 export interface ScoredDelivery extends DeliveryRecord {
   timeZone: string;
-  /** Reason code from the latest date change, if any. */
+  /** Latest reason recorded for being late: from a date change, or from the dock on arrival. */
   lateReason: string | null;
 }
 

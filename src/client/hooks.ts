@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isRole } from '../shared/permissions.ts';
 import type { Role } from '../shared/types.ts';
 
@@ -6,6 +6,14 @@ export type Load<T> =
   | { state: 'loading'; data?: T }
   | { state: 'error'; error: string; data?: T }
   | { state: 'ready'; data: T };
+
+/** One entry per mounted useLoad, so a change made outside a page can refresh whatever is showing. */
+const mounted = new Set<() => Promise<void>>();
+
+/** Reloads everything on the page. Undo uses it: by then the person may have moved to another page. */
+export async function refreshAll(): Promise<void> {
+  await Promise.all([...mounted].map((reload) => reload()));
+}
 
 /**
  * Loads data and keeps the last good result while reloading, so a refresh
@@ -36,9 +44,23 @@ export function useLoad<T>(load: () => Promise<T>, key: string): Load<T> & { rel
     // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [key]);
 
+  // The newest key and loader, for reloads that start after this render.
+  const reload = () => settle(key, load(), () => newest.current.key === key);
+  const newest = useRef({ key, reload });
+  useEffect(() => {
+    newest.current = { key, reload };
+  });
+  useEffect(() => {
+    const run = () => newest.current.reload();
+    mounted.add(run);
+    return () => {
+      mounted.delete(run);
+    };
+  }, []);
+
   const current: Load<T> =
     result && result.key === key ? result.value : { state: 'loading', data: result?.value.data };
-  return { ...current, reload: () => settle(key, load(), () => true) };
+  return { ...current, reload };
 }
 
 function stored(key: string): string | null {

@@ -109,7 +109,7 @@ export function TodayBoard({ role, meta, warehouseId, onWarehouseChange, date, o
           ) : (
             <div className="groups" aria-busy={board.state === 'loading' || undefined}>
               {groups.map((g) => (
-                <Group key={g.status} status={g.status} items={g.items} role={role} onChanged={board.reload} boardDate={date} />
+                <Group key={g.status} status={g.status} items={g.items} role={role} onChanged={board.reload} boardDate={date} today={data.today} />
               ))}
             </div>
           )}
@@ -133,12 +133,14 @@ function Group({
   role,
   onChanged,
   boardDate,
+  today,
 }: {
   status: Status;
   items: DeliverySummary[];
   role: Role;
   onChanged: () => Promise<void>;
   boardDate: string;
+  today: string;
 }) {
   const headingId = `group-${status}`;
   return (
@@ -155,7 +157,7 @@ function Group({
         <ul className="cards">
           {items.map((d) => (
             <li key={d.id} className="card">
-              <DeliveryCard delivery={d} role={role} onChanged={onChanged} boardDate={boardDate} />
+              <DeliveryCard delivery={d} role={role} onChanged={onChanged} boardDate={boardDate} today={today} />
             </li>
           ))}
         </ul>
@@ -169,11 +171,13 @@ function DeliveryCard({
   role,
   onChanged,
   boardDate,
+  today,
 }: {
   delivery: DeliverySummary;
   role: Role;
   onChanged: () => Promise<void>;
   boardDate: string;
+  today: string;
 }) {
   return (
     <article aria-labelledby={`delivery-${delivery.id}`}>
@@ -187,11 +191,12 @@ function DeliveryCard({
         </a>
       </h3>
       <p className="card__reason">{delivery.reason}</p>
+      {delivery.flagNote && !delivery.arrivedAt && <p className="card__note">“{delivery.flagNote}”</p>}
       <p className="card__meta">
         {delivery.itemsSummary}
         {delivery.expectedDate !== boardDate && delivery.status !== 'late' && <> · Expected {shortDate(delivery.expectedDate)}</>}
       </p>
-      <DeliveryActions delivery={delivery} role={role} onDone={onChanged} />
+      <DeliveryActions delivery={delivery} role={role} today={today} onDone={onChanged} />
     </article>
   );
 }
